@@ -1,4 +1,4 @@
-﻿using UnityEditor;
+using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
 
@@ -32,32 +32,18 @@ public static class AnimatorControllerGenerator
         var root = ctrl.layers[0].stateMachine;
 
         
-        var idle    = root.AddState("Idle");
-        var walk    = root.AddState("Walk");
-        var run     = root.AddState("Run");
-        var sprint  = root.AddState("Sprint");
-        var crouch  = root.AddState("Crouch_Idle");
-        var crWalk  = root.AddState("Crouch_Walk");
-        var jump    = root.AddState("Jump");
-        var airFall = root.AddState("AirFall");
-        var fire    = root.AddState("Fire");
-        var reload  = root.AddState("Reload");
-        var damage  = root.AddState("TakeDamage");
-        var dead    = root.AddState("Dead");
-
-        
-        idle.position    = new Vector3(300,   0, 0);
-        walk.position    = new Vector3(500,  -80, 0);
-        run.position     = new Vector3(500,    0, 0);
-        sprint.position  = new Vector3(500,   80, 0);
-        crouch.position  = new Vector3(300, -160, 0);
-        crWalk.position  = new Vector3(500, -160, 0);
-        jump.position    = new Vector3(300,  160, 0);
-        airFall.position = new Vector3(500,  160, 0);
-        fire.position    = new Vector3(700,    0, 0);
-        reload.position  = new Vector3(700,  -80, 0);
-        damage.position  = new Vector3(700,   80, 0);
-        dead.position    = new Vector3(700,  160, 0);
+        var idle    = root.AddState("Idle",          new Vector3(300,   0, 0));
+        var walk    = root.AddState("Walk",          new Vector3(500, -80, 0));
+        var run     = root.AddState("Run",           new Vector3(500,   0, 0));
+        var sprint  = root.AddState("Sprint",        new Vector3(500,  80, 0));
+        var crouch  = root.AddState("Crouch_Idle",   new Vector3(300, -160, 0));
+        var crWalk  = root.AddState("Crouch_Walk",   new Vector3(500, -160, 0));
+        var jump    = root.AddState("Jump",          new Vector3(300, 160, 0));
+        var airFall = root.AddState("AirFall",       new Vector3(500, 160, 0));
+        var fire    = root.AddState("Fire",          new Vector3(700,   0, 0));
+        var reload  = root.AddState("Reload",        new Vector3(700, -80, 0));
+        var damage  = root.AddState("TakeDamage",    new Vector3(700,  80, 0));
+        var dead    = root.AddState("Dead",          new Vector3(700, 160, 0));
 
         root.defaultState = idle;
 
