@@ -176,11 +176,15 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::notice title=APK contents::dir: $(ls build/Android/ | tr '\n' ' ') | libs: $(echo $libs | tr '\n' ' ')"
+          { grep -h '\[CI\] ARCHE' "$RUNNER_TEMP"/*.log 2>/dev/null | head -5; grep -h 'YAML error' "$RUNNER_TEMP"/*.log 2>/dev/null | head -5; } > "$RUNNER_TEMP/ctx.txt" || true
+          if [ -s "$RUNNER_TEMP/ctx.txt" ]; then
+            emit() { local title="$1" content; content=$(cat | head -c 5400 | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n'); [ -n "$content" ] && echo "::error::${title}%0A${content}"; true; }
+            emit "Settings/YAML context" < "$RUNNER_TEMP/ctx.txt"
+          fi
           if echo "$libs" | grep -q 'arm64-v8a'; then
             echo "::notice title=APK arch::64-bit (arm64-v8a) present"
           else
             echo "::error title=APK arch::arm64-v8a MISSING - build is 32-bit only"
-            grep -iE 'arm64|armv7|abiFilters|targetArchitectures' "$RUNNER_TEMP/build-android.log" | head -15 | sed 's/^/LOG: /' | head -c 4000
             exit 1
           fi
 

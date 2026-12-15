@@ -23,6 +23,8 @@ public static class CIAutoSetup
         // every build session.
         PlayerSettings.Android.targetArchitectures =
             AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
+        Debug.Log("[CI] ARCHE=" + PlayerSettings.Android.targetArchitectures +
+                  " backend=" + PlayerSettings.GetScriptingBackend(BuildTargetGroup.Android));
 
         // Scene does not exist yet during the generation step — that is the
         // expected state, do not log errors (Unity batchmode exits with code 1
