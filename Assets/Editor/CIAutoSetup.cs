@@ -20,7 +20,17 @@ public static class CIAutoSetup
         if (!File.Exists(MainScenePath))
         {
             Debug.Log("[CI] Main scene not found — generating with BattlegroundXSceneGenerator.Generate()");
-            BattlegroundXSceneGenerator.Generate();
+            try
+            {
+                BattlegroundXSceneGenerator.Generate();
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError("[CI] Scene generation FAILED:\n" + e);
+            }
+
+            if (!File.Exists(MainScenePath))
+                Debug.LogError("[CI] Scene file still missing after generation: " + MainScenePath);
         }
 
         // Keep build settings in sync: only the generated main scene is

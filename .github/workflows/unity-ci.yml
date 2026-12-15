@@ -84,29 +84,31 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
           log="$RUNNER_TEMP/build-android.log"
-          game-ci build --engine unity --projectPath ${{ env.PROJECT_PATH }} --targetPlatform Android 2>&1 | tee "$log"
+          game-ci build --engine unity --projectPath ${{ env.PROJECT_PATH }} \
+            --targetPlatform Android --collectUnityLogs 2>&1 | tee "$log"
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
+            alllogs=$(find "$GITHUB_WORKSPACE" -maxdepth 4 -name '*.log' 2>/dev/null)
             {
               echo "### Android build failed (exit $status)"
-              errs=$(grep -E 'error CS[0-9]{4}' "$log" | head -40)
-              if [ -n "$errs" ]; then
-                echo "#### C# compilation errors"
-                echo '```'
-                echo "$errs"
-                echo '```'
-              fi
-              echo "#### Log tail"
+              echo "#### Disk"
               echo '```'
-              tail -n 60 "$log"
+              df -h | head -8
               echo '```'
+              if [ -n "$alllogs" ]; then echo "#### Collected log files"; echo "$alllogs"; fi
             } >> "$GITHUB_STEP_SUMMARY"
-            errs_enc=$(grep -E 'error CS[0-9]{4}' "$log" | head -25 | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
-            if [ -n "$errs_enc" ]; then
-              echo "::error::C# compilation errors:%0A${errs_enc}"
-            fi
-            enc=$(tail -c 3000 "$log" | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
-            echo "::error::Android build failed (exit $status). Tail of game-ci output:%0A${enc}"
+            emit() {
+              local title="$1" content
+              content=$(cat | head -c 3400 | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
+              if [ -n "$content" ]; then echo "::error::${title}%0A${content}"; fi
+            }
+            cs=$({ cat "$log"; if [ -n "$alllogs" ]; then cat $alllogs; fi; } 2>/dev/null | grep -E 'error CS[0-9]{4}' | head -25)
+            if [ -n "$cs" ]; then printf '%s\n' "$cs" | emit "C# compilation errors"; fi
+            errs=$({ cat "$log"; if [ -n "$alllogs" ]; then cat $alllogs; fi; } 2>/dev/null | grep -E 'Exception|Aborting batchmode|error:|Error:|Failed|Unable|No space|ENOSPC|assertion|still missing' | grep -vE 'Serial number unavailable|TimeoutPolicy|client[A-Z]|licensingServiceBaseUrl' | tail -25)
+            if [ -n "$errs" ]; then printf '%s\n' "$errs" | emit "Key error lines"; fi
+            printf '%s\n' "$(df -h | head -8)" | emit "Runner disk state"
+            tail -c 3400 "$log" | emit "Tail of game-ci output"
+            for f in $alllogs; do tail -c 2800 "$f" | emit "Tail of ${f##*/}"; done
           fi
           exit $status
 
@@ -161,29 +163,31 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
           log="$RUNNER_TEMP/build-windows.log"
-          game-ci build --engine unity --projectPath ${{ env.PROJECT_PATH }} --targetPlatform StandaloneWindows64 2>&1 | tee "$log"
+          game-ci build --engine unity --projectPath ${{ env.PROJECT_PATH }} \
+            --targetPlatform StandaloneWindows64 --collectUnityLogs 2>&1 | tee "$log"
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
+            alllogs=$(find "$GITHUB_WORKSPACE" -maxdepth 4 -name '*.log' 2>/dev/null)
             {
               echo "### Windows build failed (exit $status)"
-              errs=$(grep -E 'error CS[0-9]{4}' "$log" | head -40)
-              if [ -n "$errs" ]; then
-                echo "#### C# compilation errors"
-                echo '```'
-                echo "$errs"
-                echo '```'
-              fi
-              echo "#### Log tail"
+              echo "#### Disk"
               echo '```'
-              tail -n 60 "$log"
+              df -h | head -8
               echo '```'
+              if [ -n "$alllogs" ]; then echo "#### Collected log files"; echo "$alllogs"; fi
             } >> "$GITHUB_STEP_SUMMARY"
-            errs_enc=$(grep -E 'error CS[0-9]{4}' "$log" | head -25 | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
-            if [ -n "$errs_enc" ]; then
-              echo "::error::C# compilation errors:%0A${errs_enc}"
-            fi
-            enc=$(tail -c 3000 "$log" | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
-            echo "::error::Windows build failed (exit $status). Tail of game-ci output:%0A${enc}"
+            emit() {
+              local title="$1" content
+              content=$(cat | head -c 3400 | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
+              if [ -n "$content" ]; then echo "::error::${title}%0A${content}"; fi
+            }
+            cs=$({ cat "$log"; if [ -n "$alllogs" ]; then cat $alllogs; fi; } 2>/dev/null | grep -E 'error CS[0-9]{4}' | head -25)
+            if [ -n "$cs" ]; then printf '%s\n' "$cs" | emit "C# compilation errors"; fi
+            errs=$({ cat "$log"; if [ -n "$alllogs" ]; then cat $alllogs; fi; } 2>/dev/null | grep -E 'Exception|Aborting batchmode|error:|Error:|Failed|Unable|No space|ENOSPC|assertion|still missing' | grep -vE 'Serial number unavailable|TimeoutPolicy|client[A-Z]|licensingServiceBaseUrl' | tail -25)
+            if [ -n "$errs" ]; then printf '%s\n' "$errs" | emit "Key error lines"; fi
+            printf '%s\n' "$(df -h | head -8)" | emit "Runner disk state"
+            tail -c 3400 "$log" | emit "Tail of game-ci output"
+            for f in $alllogs; do tail -c 2800 "$f" | emit "Tail of ${f##*/}"; done
           fi
           exit $status
 
