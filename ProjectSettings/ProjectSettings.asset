@@ -153,6 +153,7 @@ PlayerSettings:
   m_AndroidBundleVersionCode: 1
   m_AndroidMinSdkVersion: 23
   m_AndroidTargetSdkVersion: 33
+  AndroidTargetArchitectures: 3
   m_AndroidMaxAspectRatio: 2.1
   m_AndroidSplashScreenScale: 0
   m_AndroidKeystorePass:
