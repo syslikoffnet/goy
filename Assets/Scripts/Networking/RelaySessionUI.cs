@@ -60,7 +60,9 @@ public class RelaySessionUI : MonoBehaviour
         }
         catch (Exception e)
         {
-            SetStatus("Services init failed: " + e.Message);
+            // Not linked to a Unity Cloud project yet — keep the UI calm and
+            // leave full details in the log; Host/Join re-tries on click.
+            SetStatus("Multiplayer services aren't linked yet (Host/Join disabled).");
             Debug.LogException(e);
         }
     }

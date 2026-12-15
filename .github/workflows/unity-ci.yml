@@ -181,6 +181,11 @@ jobs:
             emit() { local title="$1" content; content=$(cat | head -c 5400 | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n'); [ -n "$content" ] && echo "::error::${title}%0A${content}"; true; }
             emit "Settings/YAML context" < "$RUNNER_TEMP/ctx.txt"
           fi
+          aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | tail -1)
+          if [ -n "$aapt" ]; then
+            ot=$("$aapt" dump xmltree "$apk" AndroidManifest.xml 2>/dev/null | grep -i screenOrientation | head -2 | tr '\n' ' ')
+            echo "::notice title=Manifest orientation::${ot:-no screenOrientation attribute found}"
+          fi
           if echo "$libs" | grep -q 'arm64-v8a'; then
             echo "::notice title=APK arch::64-bit (arm64-v8a) present"
           else

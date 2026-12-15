@@ -65,6 +65,11 @@ PlayerSettings:
   m_AllowedAutorotateToLandscapeRight: 1
   m_AllowedAutorotateToLandscapeLeft: 1
   m_UseOSAutorotation: 1
+  defaultScreenOrientation: 4
+  allowedAutorotateToPortrait: 0
+  allowedAutorotateToPortraitUpsideDown: 0
+  allowedAutorotateToLandscapeRight: 1
+  allowedAutorotateToLandscapeLeft: 1
   m_Use32BitDisplayBuffer: 1
   m_PreserveFramebufferAlpha: 0
   m_DisableDepthAndStencilBuffers: 0
