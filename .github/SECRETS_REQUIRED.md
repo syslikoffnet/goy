@@ -4,17 +4,32 @@ Add these in your GitHub repo → **Settings → Secrets and variables → Actio
 
 | Secret Name | Value |
 |---|---|
-| `UNITY_LICENSE` | Your Unity personal/pro license XML (from `unity-activate` step or manual export) |
 | `UNITY_EMAIL` | The email address of your Unity account |
-| `UNITY_PASSWORD` | Your Unity account password |
+| `UNITY_PASSWORD` | The password of your Unity account |
 
-## How to Get UNITY_LICENSE
+That's it — **no `UNITY_LICENSE` / `.ulf` file is required.** Every CI run
+acquires a free Unity Personal seat from your credentials
+(`game-ci` `personal` activation) and returns it when the job finishes.
 
-1. Install [GameCI](https://game.ci/docs/github/activation) and follow the manual activation workflow.
-2. The workflow outputs a `.alf` file → upload to [license.unity3d.com](https://license.unity3d.com/manual) → download `.ulf`.
-3. Paste the contents of the `.ulf` file as the `UNITY_LICENSE` secret value.
+## If you signed up with Google / Facebook / Apple
 
-## Important
-- **Never** commit secrets to git.
-- **Never** commit `.ulf`, `.alf`, keystore files, or Unity Cloud credentials.
-- The CI workflow uses [game-ci/unity-builder](https://github.com/game-ci/unity-builder) — a free open-source action.
+Social-login Unity accounts have no password. Create one:
+
+1. Open https://id.unity.com → **Forgot password?**
+2. Enter your account email → open the reset link in your inbox.
+3. Set a password. (Also disable two-factor authentication if enabled.)
+
+## Tips
+
+- **Watch your inbox** during the first runs: hosted runners change IP, so
+  Unity may send a "new device" confirmation email. Approve it and re-run.
+- A dedicated CI-only Unity account is more reliable than a personal one
+  (game-ci recommendation).
+- Never commit secrets to git. Never commit `.ulf`, `.alf`, keystore files,
+  or Unity Cloud credentials.
+
+## The CI workflow
+
+`.github/workflows/unity-ci.yml` uses the [game-ci CLI](https://github.com/game-ci/cli)
+(`game-ci build`) — builds Android APK and Windows x64 sequentially (a
+Personal account holds a single seat, so builds must not run in parallel).
