@@ -18,8 +18,11 @@ public static class CIAutoSetup
         if (!Application.isBatchMode)
             return;
 
+        // Scene does not exist yet during the generation step — that is the
+        // expected state, do not log errors (Unity batchmode exits with code 1
+        // when any error was logged, which failed the generation step).
         if (!File.Exists(MainScenePath))
-            Debug.LogError("[CI] Scene file missing (run the scene generation step first): " + MainScenePath);
+            return;
 
         EditorBuildSettings.scenes = new[]
         {
