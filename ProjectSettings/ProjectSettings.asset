@@ -100,7 +100,7 @@ PlayerSettings:
   m_ManagedStrippingLevel:
     Standalone: 0
     Android: 1
-  m_scriptingBackend:
+  scriptingBackend:
     Android: 1
     Standalone: 0
   m_il2cppCompilerConfiguration:

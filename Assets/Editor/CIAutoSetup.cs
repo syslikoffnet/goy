@@ -23,6 +23,11 @@ public static class CIAutoSetup
         // every build session.
         PlayerSettings.Android.targetArchitectures =
             AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
+        // ProjectSettings.asset carries legacy m_-prefixed keys that Unity 2022
+        // ignores (it reads `scriptingBackend:`), so the backend silently stayed
+        // Mono2x — and Mono cannot produce arm64. Force IL2CPP from code.
+        PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android,
+            ScriptingImplementation.IL2CPP);
         Debug.Log("[CI] ARCHE=" + PlayerSettings.Android.targetArchitectures +
                   " backend=" + PlayerSettings.GetScriptingBackend(BuildTargetGroup.Android));
 
