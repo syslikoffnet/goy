@@ -63,10 +63,24 @@ jobs:
         uses: game-ci/cli@v0.1.82
 
       - name: Build Android APK
-        run: game-ci build --engine unity --projectPath ${{ env.PROJECT_PATH }} --targetPlatform Android
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          log=build-android.log
+          game-ci build --engine unity --projectPath ${{ env.PROJECT_PATH }} --targetPlatform Android 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            {
+              echo "### Android build failed (exit $status)"
+              echo '```'
+              tail -n 80 "$log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            enc=$(tail -c 3500 "$log" | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
+            echo "::error::Android build failed (exit $status). Tail of game-ci output:%0A${enc}"
+          fi
+          exit $status
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
@@ -98,10 +112,24 @@ jobs:
         uses: game-ci/cli@v0.1.82
 
       - name: Build Windows x64
-        run: game-ci build --engine unity --projectPath ${{ env.PROJECT_PATH }} --targetPlatform StandaloneWindows64
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          log=build-windows.log
+          game-ci build --engine unity --projectPath ${{ env.PROJECT_PATH }} --targetPlatform StandaloneWindows64 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            {
+              echo "### Windows build failed (exit $status)"
+              echo '```'
+              tail -n 80 "$log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            enc=$(tail -c 3500 "$log" | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
+            echo "::error::Windows build failed (exit $status). Tail of game-ci output:%0A${enc}"
+          fi
+          exit $status
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
