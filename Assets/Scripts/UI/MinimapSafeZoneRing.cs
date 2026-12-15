@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 public class MinimapSafeZoneRing : MonoBehaviour
 {
@@ -22,7 +22,7 @@ public class MinimapSafeZoneRing : MonoBehaviour
     {
         if (_zone == null || _ringGo == null) return;
 
-        float radius = _zone.CurrentRadius;
+        float radius = _zone.CurrentRadius.Value;
         
         _ringGo.transform.localScale = new Vector3(radius * 2f, 0.05f, radius * 2f);
 
