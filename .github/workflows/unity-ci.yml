@@ -78,6 +78,31 @@ jobs:
           echo "::error::game-ci CLI installation failed after 5 attempts"
           exit 1
 
+      - name: Generate scene (batch)
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          log="$RUNNER_TEMP/gen-scene-android.log"
+          game-ci build --engine unity --projectPath ${{ env.PROJECT_PATH }} \
+            --targetPlatform Android \
+            --buildMethod BattlegroundXSceneGenerator.Generate 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            emit() {
+              local title="$1" content
+              content=$(cat | head -c 5400 | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
+              if [ -n "$content" ]; then echo "::error::${title}%0A${content}"; fi
+            }
+            tail -c 10800 "$log" | split -b 5400 - "$RUNNER_TEMP/gc_"
+            n=0
+            for c in "$RUNNER_TEMP"/gc_*; do
+              n=$((n+1)); [ "$n" -le 2 ] || break
+              emit "Scene generation log chunk $n" < "$c"
+            done
+          fi
+          exit $status
+
       - name: Build Android APK
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -85,12 +110,12 @@ jobs:
         run: |
           log="$RUNNER_TEMP/build-android.log"
           game-ci build --engine unity --projectPath ${{ env.PROJECT_PATH }} \
-            --targetPlatform Android --collectUnityLogs 2>&1 | tee "$log"
+            --targetPlatform Android --allowDirtyBuild --collectUnityLogs 2>&1 | tee "$log"
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             alllogs=$(find "$GITHUB_WORKSPACE" -maxdepth 4 -name '*.log' 2>/dev/null)
             {
-              echo "### Android build failed (exit $status)"
+              echo "### build failed (exit $status)"
               echo "#### Disk"
               echo '```'
               df -h | head -8
@@ -99,16 +124,33 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
             emit() {
               local title="$1" content
-              content=$(cat | head -c 3400 | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
+              content=$(cat | head -c 5400 | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
               if [ -n "$content" ]; then echo "::error::${title}%0A${content}"; fi
             }
-            cs=$({ cat "$log"; if [ -n "$alllogs" ]; then cat $alllogs; fi; } 2>/dev/null | grep -E 'error CS[0-9]{4}' | head -25)
+            combined="$RUNNER_TEMP/combined.log"
+            { cat "$log"; if [ -n "$alllogs" ]; then cat $alllogs; fi; } > "$combined" 2>/dev/null
+            cs=$(grep -E 'error CS[0-9]{4}' "$combined" | head -25)
             if [ -n "$cs" ]; then printf '%s\n' "$cs" | emit "C# compilation errors"; fi
-            errs=$({ cat "$log"; if [ -n "$alllogs" ]; then cat $alllogs; fi; } 2>/dev/null | grep -E 'Exception|Aborting batchmode|error:|Error:|Failed|Unable|No space|ENOSPC|assertion|still missing' | grep -vE 'Serial number unavailable|TimeoutPolicy|client[A-Z]|licensingServiceBaseUrl' | tail -25)
+            errs=$(grep -E 'Exception|Aborting batchmode|error:|Error:|Failed|Unable|No space|ENOSPC|assertion|still missing|signal|Killed' "$combined" | grep -vE 'Serial number unavailable|TimeoutPolicy|client[A-Z]|licensingServiceBaseUrl' | tail -25)
             if [ -n "$errs" ]; then printf '%s\n' "$errs" | emit "Key error lines"; fi
-            printf '%s\n' "$(df -h | head -8)" | emit "Runner disk state"
-            tail -c 3400 "$log" | emit "Tail of game-ci output"
-            for f in $alllogs; do tail -c 2800 "$f" | emit "Tail of ${f##*/}"; done
+            region="$RUNNER_TEMP/region.log"
+            off=$(grep -n 'Unity Editor version:' "$log" | tail -1 | cut -d: -f1)
+            if [ -n "$off" ]; then sed -n "${off},\$p" "$log" > "$region"; else cp "$log" "$region"; fi
+            rsize=$(stat -c %s "$region" 2>/dev/null || echo 0)
+            chunk_dir="$RUNNER_TEMP/chunks"
+            rm -rf "$chunk_dir"; mkdir -p "$chunk_dir"
+            if [ "$rsize" -le 43200 ]; then
+              split -b 5400 "$region" "$chunk_dir/c_"
+            else
+              head -c 21600 "$region" | split -b 5400 - "$chunk_dir/a_"
+              tail -c 21600 "$region" | split -b 5400 - "$chunk_dir/z_"
+            fi
+            n=0
+            for c in "$chunk_dir"/*; do
+              [ -f "$c" ] || continue
+              n=$((n+1)); [ "$n" -le 8 ] || break
+              emit "Log coverage chunk $n" < "$c"
+            done
           fi
           exit $status
 
@@ -157,6 +199,31 @@ jobs:
           echo "::error::game-ci CLI installation failed after 5 attempts"
           exit 1
 
+      - name: Generate scene (batch)
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          log="$RUNNER_TEMP/gen-scene-windows.log"
+          game-ci build --engine unity --projectPath ${{ env.PROJECT_PATH }} \
+            --targetPlatform StandaloneWindows64 \
+            --buildMethod BattlegroundXSceneGenerator.Generate 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            emit() {
+              local title="$1" content
+              content=$(cat | head -c 5400 | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
+              if [ -n "$content" ]; then echo "::error::${title}%0A${content}"; fi
+            }
+            tail -c 10800 "$log" | split -b 5400 - "$RUNNER_TEMP/gc_"
+            n=0
+            for c in "$RUNNER_TEMP"/gc_*; do
+              n=$((n+1)); [ "$n" -le 2 ] || break
+              emit "Scene generation log chunk $n" < "$c"
+            done
+          fi
+          exit $status
+
       - name: Build Windows x64
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -164,12 +231,12 @@ jobs:
         run: |
           log="$RUNNER_TEMP/build-windows.log"
           game-ci build --engine unity --projectPath ${{ env.PROJECT_PATH }} \
-            --targetPlatform StandaloneWindows64 --collectUnityLogs 2>&1 | tee "$log"
+            --targetPlatform StandaloneWindows64 --allowDirtyBuild --collectUnityLogs 2>&1 | tee "$log"
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             alllogs=$(find "$GITHUB_WORKSPACE" -maxdepth 4 -name '*.log' 2>/dev/null)
             {
-              echo "### Windows build failed (exit $status)"
+              echo "### build failed (exit $status)"
               echo "#### Disk"
               echo '```'
               df -h | head -8
@@ -178,16 +245,33 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
             emit() {
               local title="$1" content
-              content=$(cat | head -c 3400 | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
+              content=$(cat | head -c 5400 | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
               if [ -n "$content" ]; then echo "::error::${title}%0A${content}"; fi
             }
-            cs=$({ cat "$log"; if [ -n "$alllogs" ]; then cat $alllogs; fi; } 2>/dev/null | grep -E 'error CS[0-9]{4}' | head -25)
+            combined="$RUNNER_TEMP/combined.log"
+            { cat "$log"; if [ -n "$alllogs" ]; then cat $alllogs; fi; } > "$combined" 2>/dev/null
+            cs=$(grep -E 'error CS[0-9]{4}' "$combined" | head -25)
             if [ -n "$cs" ]; then printf '%s\n' "$cs" | emit "C# compilation errors"; fi
-            errs=$({ cat "$log"; if [ -n "$alllogs" ]; then cat $alllogs; fi; } 2>/dev/null | grep -E 'Exception|Aborting batchmode|error:|Error:|Failed|Unable|No space|ENOSPC|assertion|still missing' | grep -vE 'Serial number unavailable|TimeoutPolicy|client[A-Z]|licensingServiceBaseUrl' | tail -25)
+            errs=$(grep -E 'Exception|Aborting batchmode|error:|Error:|Failed|Unable|No space|ENOSPC|assertion|still missing|signal|Killed' "$combined" | grep -vE 'Serial number unavailable|TimeoutPolicy|client[A-Z]|licensingServiceBaseUrl' | tail -25)
             if [ -n "$errs" ]; then printf '%s\n' "$errs" | emit "Key error lines"; fi
-            printf '%s\n' "$(df -h | head -8)" | emit "Runner disk state"
-            tail -c 3400 "$log" | emit "Tail of game-ci output"
-            for f in $alllogs; do tail -c 2800 "$f" | emit "Tail of ${f##*/}"; done
+            region="$RUNNER_TEMP/region.log"
+            off=$(grep -n 'Unity Editor version:' "$log" | tail -1 | cut -d: -f1)
+            if [ -n "$off" ]; then sed -n "${off},\$p" "$log" > "$region"; else cp "$log" "$region"; fi
+            rsize=$(stat -c %s "$region" 2>/dev/null || echo 0)
+            chunk_dir="$RUNNER_TEMP/chunks"
+            rm -rf "$chunk_dir"; mkdir -p "$chunk_dir"
+            if [ "$rsize" -le 43200 ]; then
+              split -b 5400 "$region" "$chunk_dir/c_"
+            else
+              head -c 21600 "$region" | split -b 5400 - "$chunk_dir/a_"
+              tail -c 21600 "$region" | split -b 5400 - "$chunk_dir/z_"
+            fi
+            n=0
+            for c in "$chunk_dir"/*; do
+              [ -f "$c" ] || continue
+              n=$((n+1)); [ "$n" -le 8 ] || break
+              emit "Log coverage chunk $n" < "$c"
+            done
           fi
           exit $status
 

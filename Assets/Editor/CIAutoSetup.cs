@@ -3,9 +3,10 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// CI helper: scene assets are not committed to the repository, so in batch
-/// mode (headless CI builds) the main scene is generated on demand before
-/// any build runs.
+/// CI helper: the main scene is generated in a separate pre-build step
+/// (see unity-ci.yml). This hook only validates that the scene exists and
+/// keeps the build settings in sync — generation itself must NOT run here,
+/// inside the build session.
 /// </summary>
 public static class CIAutoSetup
 {
@@ -18,23 +19,8 @@ public static class CIAutoSetup
             return;
 
         if (!File.Exists(MainScenePath))
-        {
-            Debug.Log("[CI] Main scene not found — generating with BattlegroundXSceneGenerator.Generate()");
-            try
-            {
-                BattlegroundXSceneGenerator.Generate();
-            }
-            catch (System.Exception e)
-            {
-                Debug.LogError("[CI] Scene generation FAILED:\n" + e);
-            }
+            Debug.LogError("[CI] Scene file missing (run the scene generation step first): " + MainScenePath);
 
-            if (!File.Exists(MainScenePath))
-                Debug.LogError("[CI] Scene file still missing after generation: " + MainScenePath);
-        }
-
-        // Keep build settings in sync: only the generated main scene is
-        // needed (no code loads a separate Lobby scene).
         EditorBuildSettings.scenes = new[]
         {
             new EditorBuildSettingsScene(MainScenePath, true)
