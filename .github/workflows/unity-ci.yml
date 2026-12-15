@@ -94,6 +94,14 @@ jobs:
               content=$(cat | head -c 5400 | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
               if [ -n "$content" ]; then echo "::error::${title}%0A${content}"; fi
             }
+            grep -nE 'Exception|Aborting batchmode|error CS[0-9]{4}|Assertion' "$log" | head -40 > "$RUNNER_TEMP/gc_hits.txt" || true
+            emit "First failure markers (root cause)" < "$RUNNER_TEMP/gc_hits.txt"
+            ln=$(grep -n -m1 -E 'Aborting batchmode|Exception' "$log" | cut -d: -f1)
+            if [ -n "$ln" ]; then
+              start=$(( ln > 50 ? ln - 50 : 1 ))
+              sed -n "${start},$(( start + 110 ))p" "$log" > "$RUNNER_TEMP/gc_ctx.txt"
+              emit "Context around first failure" < "$RUNNER_TEMP/gc_ctx.txt"
+            fi
             tail -c 10800 "$log" | split -b 5400 - "$RUNNER_TEMP/gc_"
             n=0
             for c in "$RUNNER_TEMP"/gc_*; do
@@ -215,6 +223,14 @@ jobs:
               content=$(cat | head -c 5400 | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
               if [ -n "$content" ]; then echo "::error::${title}%0A${content}"; fi
             }
+            grep -nE 'Exception|Aborting batchmode|error CS[0-9]{4}|Assertion' "$log" | head -40 > "$RUNNER_TEMP/gc_hits.txt" || true
+            emit "First failure markers (root cause)" < "$RUNNER_TEMP/gc_hits.txt"
+            ln=$(grep -n -m1 -E 'Aborting batchmode|Exception' "$log" | cut -d: -f1)
+            if [ -n "$ln" ]; then
+              start=$(( ln > 50 ? ln - 50 : 1 ))
+              sed -n "${start},$(( start + 110 ))p" "$log" > "$RUNNER_TEMP/gc_ctx.txt"
+              emit "Context around first failure" < "$RUNNER_TEMP/gc_ctx.txt"
+            fi
             tail -c 10800 "$log" | split -b 5400 - "$RUNNER_TEMP/gc_"
             n=0
             for c in "$RUNNER_TEMP"/gc_*; do
