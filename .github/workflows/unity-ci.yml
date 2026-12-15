@@ -164,19 +164,23 @@ jobs:
 
       - name: Inspect APK architectures
         run: |
+          echo "APK files:"; ls -la build/Android/ || true
           apk=$(ls build/Android/*.apk | head -1)
-          echo "APK: $apk ($(stat -c%s "$apk") bytes)"
-          libs=$(unzip -l "$apk" | grep -oE 'lib/[A-Za-z0-9_-]+/' | sort -u || true)
+          echo "Checking: $apk ($(stat -c%s "$apk") bytes)"
+          unzip -l "$apk" > "$RUNNER_TEMP/apk_list.txt" || true
+          libs=$(grep -oE 'lib/[A-Za-z0-9_-]+/' "$RUNNER_TEMP/apk_list.txt" | sort -u || true)
           {
             echo "### APK native architectures"
             echo '```'
             echo "$libs"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=APK contents::dir: $(ls build/Android/ | tr '\n' ' ') | libs: $(echo $libs | tr '\n' ' ')"
           if echo "$libs" | grep -q 'arm64-v8a'; then
-            echo "::notice title=APK arch::64-bit (arm64-v8a) present; libs: $(echo $libs | tr '\n' ' ')"
+            echo "::notice title=APK arch::64-bit (arm64-v8a) present"
           else
             echo "::error title=APK arch::arm64-v8a MISSING - build is 32-bit only"
+            grep -iE 'arm64|armv7|abiFilters|targetArchitectures' "$RUNNER_TEMP/build-android.log" | head -15 | sed 's/^/LOG: /' | head -c 4000
             exit 1
           fi
 

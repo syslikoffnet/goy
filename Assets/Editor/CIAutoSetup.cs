@@ -18,6 +18,12 @@ public static class CIAutoSetup
         if (!Application.isBatchMode)
             return;
 
+        // Force 64-bit Android APK (ARM64 + ARMv7). The ProjectSettings key
+        // alone was not picked up by the CI editor, so set it from code before
+        // every build session.
+        PlayerSettings.Android.targetArchitectures =
+            AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
+
         // Scene does not exist yet during the generation step — that is the
         // expected state, do not log errors (Unity batchmode exits with code 1
         // when any error was logged, which failed the generation step).
