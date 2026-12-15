@@ -96,11 +96,10 @@ jobs:
             }
             grep -nE '\[Error\]|\bException\b|Aborting batchmode|error CS[0-9]{4}|CIAutoSetup' "$log" | head -40 > "$RUNNER_TEMP/gc_hits.txt" || true
             emit "First failure markers (root cause)" < "$RUNNER_TEMP/gc_hits.txt"
-            ln=$(grep -n -m1 '\[Performance\]' "$log" | cut -d: -f1)
+            ln=$(grep -n -m1 'Aborting batchmode' "$log" | cut -d: -f1)
             if [ -n "$ln" ]; then
-              start=$(( ln > 80 ? ln - 80 : 1 ))
-              sed -n "${start},$(( ln - 1 ))p" "$log" > "$RUNNER_TEMP/gc_ctx.txt"
-              emit "Session end before shutdown" < "$RUNNER_TEMP/gc_ctx.txt"
+              sed -n "${ln},$(( ln + 35 ))p" "$log" > "$RUNNER_TEMP/gc_ctx.txt"
+              emit "Abort reason" < "$RUNNER_TEMP/gc_ctx.txt"
             fi
             tail -c 10800 "$log" | split -b 5400 - "$RUNNER_TEMP/gc_"
             n=0
@@ -225,11 +224,10 @@ jobs:
             }
             grep -nE '\[Error\]|\bException\b|Aborting batchmode|error CS[0-9]{4}|CIAutoSetup' "$log" | head -40 > "$RUNNER_TEMP/gc_hits.txt" || true
             emit "First failure markers (root cause)" < "$RUNNER_TEMP/gc_hits.txt"
-            ln=$(grep -n -m1 '\[Performance\]' "$log" | cut -d: -f1)
+            ln=$(grep -n -m1 'Aborting batchmode' "$log" | cut -d: -f1)
             if [ -n "$ln" ]; then
-              start=$(( ln > 80 ? ln - 80 : 1 ))
-              sed -n "${start},$(( ln - 1 ))p" "$log" > "$RUNNER_TEMP/gc_ctx.txt"
-              emit "Session end before shutdown" < "$RUNNER_TEMP/gc_ctx.txt"
+              sed -n "${ln},$(( ln + 35 ))p" "$log" > "$RUNNER_TEMP/gc_ctx.txt"
+              emit "Abort reason" < "$RUNNER_TEMP/gc_ctx.txt"
             fi
             tail -c 10800 "$log" | split -b 5400 - "$RUNNER_TEMP/gc_"
             n=0
