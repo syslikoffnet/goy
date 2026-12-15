@@ -67,7 +67,7 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
-          log=build-android.log
+          log="$RUNNER_TEMP/build-android.log"
           game-ci build --engine unity --projectPath ${{ env.PROJECT_PATH }} --targetPlatform Android 2>&1 | tee "$log"
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
@@ -116,7 +116,7 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
-          log=build-windows.log
+          log="$RUNNER_TEMP/build-windows.log"
           game-ci build --engine unity --projectPath ${{ env.PROJECT_PATH }} --targetPlatform StandaloneWindows64 2>&1 | tee "$log"
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
