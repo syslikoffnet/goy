@@ -73,11 +73,23 @@ jobs:
           if [ "$status" -ne 0 ]; then
             {
               echo "### Android build failed (exit $status)"
+              errs=$(grep -E 'error CS[0-9]{4}' "$log" | head -40)
+              if [ -n "$errs" ]; then
+                echo "#### C# compilation errors"
+                echo '```'
+                echo "$errs"
+                echo '```'
+              fi
+              echo "#### Log tail"
               echo '```'
-              tail -n 80 "$log"
+              tail -n 60 "$log"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            enc=$(tail -c 3500 "$log" | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
+            errs_enc=$(grep -E 'error CS[0-9]{4}' "$log" | head -25 | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
+            if [ -n "$errs_enc" ]; then
+              echo "::error::C# compilation errors:%0A${errs_enc}"
+            fi
+            enc=$(tail -c 3000 "$log" | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
             echo "::error::Android build failed (exit $status). Tail of game-ci output:%0A${enc}"
           fi
           exit $status
@@ -122,11 +134,23 @@ jobs:
           if [ "$status" -ne 0 ]; then
             {
               echo "### Windows build failed (exit $status)"
+              errs=$(grep -E 'error CS[0-9]{4}' "$log" | head -40)
+              if [ -n "$errs" ]; then
+                echo "#### C# compilation errors"
+                echo '```'
+                echo "$errs"
+                echo '```'
+              fi
+              echo "#### Log tail"
               echo '```'
-              tail -n 80 "$log"
+              tail -n 60 "$log"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            enc=$(tail -c 3500 "$log" | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
+            errs_enc=$(grep -E 'error CS[0-9]{4}' "$log" | head -25 | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
+            if [ -n "$errs_enc" ]; then
+              echo "::error::C# compilation errors:%0A${errs_enc}"
+            fi
+            enc=$(tail -c 3000 "$log" | sed -e 's/::/: /g' -e 's/%/%25/g' -e 's/\r//g' -e 's/$/%0A/' | tr -d '\n')
             echo "::error::Windows build failed (exit $status). Tail of game-ci output:%0A${enc}"
           fi
           exit $status
