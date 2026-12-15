@@ -219,6 +219,7 @@ PlayerSettings:
   m_xboxOneOverrideIdentityPublisher:
   targetGlesGraphics: 1
   m_activeInputHandler: 0
+  activeInputHandler: 0
   cloudProjectId: ae7ebf2a-61df-4236-adfd-785be34307e2
   projectName: BattlegroundX
   organizationId: 5774189414051

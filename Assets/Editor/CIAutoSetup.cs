@@ -28,8 +28,13 @@ public static class CIAutoSetup
         // Mono2x — and Mono cannot produce arm64. Force IL2CPP from code.
         PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android,
             ScriptingImplementation.IL2CPP);
+        int inputHandler = -1;
+        var getInput = typeof(PlayerSettings).GetMethod("GetActiveInputHandler",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        if (getInput != null) inputHandler = (int)getInput.Invoke(null, null);
         Debug.Log("[CI] ARCHE=" + PlayerSettings.Android.targetArchitectures +
-                  " backend=" + PlayerSettings.GetScriptingBackend(BuildTargetGroup.Android));
+                  " backend=" + PlayerSettings.GetScriptingBackend(BuildTargetGroup.Android) +
+                  " input=" + inputHandler);
 
         // Scene does not exist yet during the generation step — that is the
         // expected state, do not log errors (Unity batchmode exits with code 1

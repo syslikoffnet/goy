@@ -952,6 +952,9 @@ public static class BattlegroundXSceneGenerator
         var vfxSO = new SerializedObject(vfx);
         vfxSO.FindProperty("screenFlashImage").objectReferenceValue = flashImg;
         vfxSO.ApplyModifiedPropertiesWithoutUndo();
+
+        // Connection panel must stay on top so nothing can swallow its taps
+        connPanel.SetAsLastSibling();
     }
 
     
@@ -1118,6 +1121,7 @@ public static class BattlegroundXSceneGenerator
         tmp.fontSize  = size;
         tmp.alignment = TextAlignmentOptions.Center;
         tmp.color     = Color.white;
+        tmp.raycastTarget = false;   // HUD text must never swallow taps
         return tmp;
     }
 

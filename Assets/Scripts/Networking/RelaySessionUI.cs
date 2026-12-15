@@ -172,9 +172,32 @@ public class RelaySessionUI : MonoBehaviour
         return true;
     }
 
+    private string _baseStatus = "";
+    private int    _tapCount;
+
     private void SetStatus(string msg)
     {
         Debug.Log("[Relay] " + msg);
-        if (statusText != null) statusText.text = msg;
+        _baseStatus = msg;
+        RefreshStatus();
+    }
+
+    // Live on-device input diagnostics: raw tap counter + EventSystem presence,
+    // so a dead UI on device is immediately distinguishable from a dead handler.
+    private void RefreshStatus()
+    {
+        if (statusText == null) return;
+        string es = UnityEngine.EventSystems.EventSystem.current != null ? "on" : "OFF";
+        statusText.text = _baseStatus + "  [taps:" + _tapCount + " ES:" + es + "]";
+    }
+
+    private void Update()
+    {
+        if (!_servicesReady || _baseStatus == "") return;
+        bool newTap = false;
+        for (int i = 0; i < Input.touchCount; i++)
+            if (Input.GetTouch(i).phase == TouchPhase.Began) { _tapCount++; newTap = true; }
+        if (Input.GetMouseButtonDown(0)) { _tapCount++; newTap = true; }
+        if (newTap) RefreshStatus();
     }
 }
