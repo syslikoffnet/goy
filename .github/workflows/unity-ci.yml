@@ -162,6 +162,24 @@ jobs:
           fi
           exit $status
 
+      - name: Inspect APK architectures
+        run: |
+          apk=$(ls build/Android/*.apk | head -1)
+          echo "APK: $apk ($(stat -c%s "$apk") bytes)"
+          libs=$(unzip -l "$apk" | grep -oE 'lib/[A-Za-z0-9_-]+/' | sort -u || true)
+          {
+            echo "### APK native architectures"
+            echo '```'
+            echo "$libs"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if echo "$libs" | grep -q 'arm64-v8a'; then
+            echo "::notice title=APK arch::64-bit (arm64-v8a) present; libs: $(echo $libs | tr '\n' ' ')"
+          else
+            echo "::error title=APK arch::arm64-v8a MISSING - build is 32-bit only"
+            exit 1
+          fi
+
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
@@ -290,6 +308,15 @@ jobs:
             done
           fi
           exit $status
+
+      - name: Inspect Windows exe arch
+        run: |
+          exe=$(find build/StandaloneWindows64 -maxdepth 2 -name '*.exe' | head -1)
+          echo "EXE: $exe"
+          python3 -c "import struct,sys; d=open(sys.argv[1],'rb').read(4096); pe=struct.unpack_from('<I',d,0x3C)[0]; m=struct.unpack_from('<H',d,pe+4)[0]; print('PE machine:',hex(m),'(0x8664=AMD64 64-bit, 0x14c=i386 32-bit)'); assert m==0x8664, 'NOT 64-bit exe'" "$exe"
+          echo "### Windows exe" >> "$GITHUB_STEP_SUMMARY"
+          echo "PE machine of $exe verified as AMD64 (64-bit)" >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Windows exe::AMD64 (64-bit) verified"
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
