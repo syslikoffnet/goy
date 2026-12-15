@@ -60,7 +60,23 @@ jobs:
             Library-
 
       - name: Install game-ci CLI
-        uses: game-ci/cli@v0.1.82
+        run: |
+          export GAME_CI_INSTALL="$RUNNER_TEMP/game-ci/bin"
+          export GAME_CI_VERSION=v0.1.82
+          installer="$RUNNER_TEMP/gci-install.sh"
+          for i in 1 2 3 4 5; do
+            if curl -fsSL --retry 3 --retry-delay 5 -o "$installer" \
+                https://raw.githubusercontent.com/game-ci/cli/v0.1.82/install.sh \
+                && sh "$installer"; then
+              echo "$GAME_CI_INSTALL" >> "$GITHUB_PATH"
+              echo "game-ci CLI installed"
+              exit 0
+            fi
+            echo "Install attempt $i failed; retrying in 20s..."
+            sleep 20
+          done
+          echo "::error::game-ci CLI installation failed after 5 attempts"
+          exit 1
 
       - name: Build Android APK
         env:
@@ -121,7 +137,23 @@ jobs:
             Library-
 
       - name: Install game-ci CLI
-        uses: game-ci/cli@v0.1.82
+        run: |
+          export GAME_CI_INSTALL="$RUNNER_TEMP/game-ci/bin"
+          export GAME_CI_VERSION=v0.1.82
+          installer="$RUNNER_TEMP/gci-install.sh"
+          for i in 1 2 3 4 5; do
+            if curl -fsSL --retry 3 --retry-delay 5 -o "$installer" \
+                https://raw.githubusercontent.com/game-ci/cli/v0.1.82/install.sh \
+                && sh "$installer"; then
+              echo "$GAME_CI_INSTALL" >> "$GITHUB_PATH"
+              echo "game-ci CLI installed"
+              exit 0
+            fi
+            echo "Install attempt $i failed; retrying in 20s..."
+            sleep 20
+          done
+          echo "::error::game-ci CLI installation failed after 5 attempts"
+          exit 1
 
       - name: Build Windows x64
         env:
