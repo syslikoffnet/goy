@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using TMPro;
 using UnityEditor;
 using UnityEditor.Animations;
@@ -390,6 +390,8 @@ public static class BattlegroundXSceneGenerator
             tmp.outlineColor = Color.black;
         }
     }
+
+    private static void CreateBuilding(Transform parent, string name, Vector3 pos, Vector3 size)
     {
         var root = new GameObject(name);
         root.transform.SetParent(parent);
