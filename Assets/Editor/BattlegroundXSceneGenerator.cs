@@ -380,6 +380,8 @@ public static class BattlegroundXSceneGenerator
             go.transform.SetParent(parent);
             go.transform.position     = pos;
             go.transform.eulerAngles  = new Vector3(90,0,0);
+            if (go.GetComponent<MeshRenderer>() == null) go.AddComponent<MeshRenderer>();
+            if (go.GetComponent<MeshFilter>()   == null) go.AddComponent<MeshFilter>();
             var tmp = go.AddComponent<TextMeshPro>();
             tmp.text         = name;
             tmp.fontSize     = 6f;
@@ -848,8 +850,8 @@ public static class BattlegroundXSceneGenerator
         hudSO.FindProperty("lobbyStatusPanel").objectReferenceValue  = lobbyPanel.gameObject;
         hudSO.FindProperty("readyCountText").objectReferenceValue    = readyCountText;
         hudSO.FindProperty("readyButton").objectReferenceValue       = readyBtn;
-        hudSO.FindProperty("countdownPanel").objectReferenceValue    = countdownPanel.gameObject;
-        hudSO.FindProperty("countdownText").objectReferenceValue     = countdownText;
+        // NetworkHUD has no countdown fields — countdown UI is driven by RelaySessionUI
+        // (relaySO assignments below), so do not touch hudSO here.
         hudSO.ApplyModifiedPropertiesWithoutUndo();
 
         
