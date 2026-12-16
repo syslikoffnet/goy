@@ -47,7 +47,15 @@ public static class AnimatorControllerGenerator
 
         root.defaultState = idle;
 
-        
+        // Real locomotion clips (remapped copies saved by the scene generator
+        // from Assets/Models/Soldier.glb). Missing clips leave the state empty.
+        AssignClip(root, "Idle",        "Idle");
+        AssignClip(root, "Walk",        "Walk");
+        AssignClip(root, "Run",         "Run");
+        AssignClip(root, "Sprint",      "Run");
+        AssignClip(root, "Crouch_Idle", "Idle");
+        AssignClip(root, "Crouch_Walk", "Walk");
+
 
         
         AddTransition(idle, walk, "Speed", AnimatorConditionMode.Greater, 0.5f);
@@ -157,5 +165,15 @@ public static class AnimatorControllerGenerator
         t.duration            = 0.05f;
         t.canTransitionToSelf = false;
         t.AddCondition(AnimatorConditionMode.If, 0, trigger);
+    }
+
+    private static void AssignClip(AnimatorStateMachine sm, string stateName, string clipName)
+    {
+        var state = sm.FindState(stateName);
+        if (state == null) return;
+        var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(
+            "Assets/Models/Clips/" + clipName + ".anim");
+        if (clip != null) state.motion = clip;
+        else Debug.LogWarning("[BattlegroundX] Clip not found: " + clipName);
     }
 }

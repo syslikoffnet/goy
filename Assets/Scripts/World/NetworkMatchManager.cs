@@ -151,13 +151,14 @@ public class NetworkMatchManager : NetworkBehaviour
 
             go.AddComponent<BotController>();
 
-            // Red team uniform: recolour body + arms (instance materials),
-            // keep vest/helmet/gun/boots dark.
+            // Red team uniform: recolour every model surface (instance
+            // materials — the host's own blue stays untouched). Weapons keep
+            // their own dark look.
             foreach (var r in go.GetComponentsInChildren<Renderer>())
             {
                 string n = r.gameObject.name;
-                if (n == "NetworkPlayer" || n == "Arm_L" || n == "Arm_R")
-                    r.material.color = new Color(0.85f, 0.24f, 0.18f);
+                if (n.Contains("M4") || n.Contains("Weapon")) continue;
+                r.material.color = new Color(0.85f, 0.24f, 0.18f);
             }
 
             var no = go.GetComponent<NetworkObject>();

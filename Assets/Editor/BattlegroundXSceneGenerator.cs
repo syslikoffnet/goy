@@ -1129,44 +1129,73 @@ public static class BattlegroundXSceneGenerator
     
     private static GameObject CreatePlayerPrefab()
     {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        go.name = "NetworkPlayer";
-        SetTexture(go, "Fabric", new Color(0.3f, 0.55f, 0.9f), 2f, 2f);
+        // Import the glTF character/weapon (glTFast package) before loading.
+        if (System.IO.File.Exists("Assets/Models/Soldier.glb"))
+            AssetDatabase.ImportAsset("Assets/Models/Soldier.glb", ImportAssetOptions.ForceUpdate);
+        if (System.IO.File.Exists("Assets/Models/M4A1.glb"))
+            AssetDatabase.ImportAsset("Assets/Models/M4A1.glb", ImportAssetOptions.ForceUpdate);
+        AssetDatabase.Refresh();
 
-        // ── Soldier model (visual parts, no colliders — CC is the hitbox) ──
-        var skinMat   = BuildMaterial("", new Color(0.95f, 0.76f, 0.62f));
-        var vestMat   = BuildMaterial("Fabric", new Color(0.15f, 0.16f, 0.19f), 1f, 1f);
-        var helmetMat = BuildMaterial("Metal", new Color(0.24f, 0.28f, 0.22f), 1f, 1f);
-        var gunMat    = BuildMaterial("Metal", new Color(0.15f, 0.15f, 0.17f), 1f, 1f);
-        var bootMat   = BuildMaterial("Fabric", new Color(0.12f, 0.11f, 0.10f), 1f, 1f);
-        var bodyMat   = BuildMaterial("Fabric", new Color(0.30f, 0.55f, 0.90f), 2f, 2f);
+        GameObject go;
+        var soldierPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Soldier.glb");
+        if (soldierPrefab != null)
+        {
+            // ── Real rigged Mixamo soldier (Idle/Walk/Run clips included) ──
+            go = new GameObject("NetworkPlayer");
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(soldierPrefab);
+            model.name = "SoldierModel";
+            model.transform.SetParent(go.transform, false);
 
-        AddPart(go.transform, PrimitiveType.Sphere, "Head",
-            new Vector3(0, 2.10f, 0), Vector3.one * 0.46f, Vector3.zero, skinMat);
-        AddPart(go.transform, PrimitiveType.Sphere, "Helmet",
-            new Vector3(0, 2.20f, 0), new Vector3(0.58f, 0.44f, 0.58f), Vector3.zero, helmetMat);
-        AddPart(go.transform, PrimitiveType.Cube, "Vest",
-            new Vector3(0, 1.28f, 0), new Vector3(0.78f, 0.72f, 0.55f), Vector3.zero, vestMat);
-        AddPart(go.transform, PrimitiveType.Cube, "Arm_L",
-            new Vector3(-0.48f, 1.40f, 0.04f), new Vector3(0.17f, 0.56f, 0.17f), Vector3.zero, bodyMat);
-        AddPart(go.transform, PrimitiveType.Cube, "Arm_R",
-            new Vector3(0.48f, 1.40f, 0.04f), new Vector3(0.17f, 0.56f, 0.17f), Vector3.zero, bodyMat);
-        AddPart(go.transform, PrimitiveType.Cube, "Boot_L",
-            new Vector3(-0.17f, 0.09f, 0.06f), new Vector3(0.21f, 0.18f, 0.32f), Vector3.zero, bootMat);
-        AddPart(go.transform, PrimitiveType.Cube, "Boot_R",
-            new Vector3(0.17f, 0.09f, 0.06f), new Vector3(0.21f, 0.18f, 0.32f), Vector3.zero, bootMat);
-        // Rifle held across the chest
-        AddPart(go.transform, PrimitiveType.Cube, "Gun_Body",
-            new Vector3(0.30f, 1.24f, 0.34f), new Vector3(0.08f, 0.16f, 0.90f),
-            new Vector3(0f, -18f, 0f), gunMat);
-        AddPart(go.transform, PrimitiveType.Cylinder, "Gun_Barrel",
-            new Vector3(0.42f, 1.28f, 0.86f), new Vector3(0.05f, 0.22f, 0.05f),
-            new Vector3(90f, -18f, 0f), gunMat);
-        AddPart(go.transform, PrimitiveType.Cube, "Gun_Mag",
-            new Vector3(0.27f, 1.08f, 0.28f), new Vector3(0.07f, 0.24f, 0.13f),
-            new Vector3(0f, -18f, 0f), gunMat);
+            // The root Animator (wired later) drives the bones through clip
+            // paths remapped below — the importer's own Animator must go.
+            var importerAnim = model.GetComponent<Animator>();
+            if (importerAnim != null) Object.DestroyImmediate(importerAnim);
 
-        Object.DestroyImmediate(go.GetComponent<CapsuleCollider>());
+            NormalizeModelHeight(model, 1.85f);
+            SaveRemappedClips(soldierPrefab, "SoldierModel");
+            AttachWeapon(model);
+        }
+        else
+        {
+            // ── Fallback: primitive soldier (glTFast missing / glb absent) ──
+            go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            go.name = "NetworkPlayer";
+            SetTexture(go, "Fabric", new Color(0.3f, 0.55f, 0.9f), 2f, 2f);
+
+            var skinMat   = BuildMaterial("", new Color(0.95f, 0.76f, 0.62f));
+            var vestMat   = BuildMaterial("Fabric", new Color(0.15f, 0.16f, 0.19f), 1f, 1f);
+            var helmetMat = BuildMaterial("Metal", new Color(0.24f, 0.28f, 0.22f), 1f, 1f);
+            var gunMat    = BuildMaterial("Metal", new Color(0.15f, 0.15f, 0.17f), 1f, 1f);
+            var bootMat   = BuildMaterial("Fabric", new Color(0.12f, 0.11f, 0.10f), 1f, 1f);
+            var bodyMat   = BuildMaterial("Fabric", new Color(0.30f, 0.55f, 0.90f), 2f, 2f);
+
+            AddPart(go.transform, PrimitiveType.Sphere, "Head",
+                new Vector3(0, 2.10f, 0), Vector3.one * 0.46f, Vector3.zero, skinMat);
+            AddPart(go.transform, PrimitiveType.Sphere, "Helmet",
+                new Vector3(0, 2.20f, 0), new Vector3(0.58f, 0.44f, 0.58f), Vector3.zero, helmetMat);
+            AddPart(go.transform, PrimitiveType.Cube, "Vest",
+                new Vector3(0, 1.28f, 0), new Vector3(0.78f, 0.72f, 0.55f), Vector3.zero, vestMat);
+            AddPart(go.transform, PrimitiveType.Cube, "Arm_L",
+                new Vector3(-0.48f, 1.40f, 0.04f), new Vector3(0.17f, 0.56f, 0.17f), Vector3.zero, bodyMat);
+            AddPart(go.transform, PrimitiveType.Cube, "Arm_R",
+                new Vector3(0.48f, 1.40f, 0.04f), new Vector3(0.17f, 0.56f, 0.17f), Vector3.zero, bodyMat);
+            AddPart(go.transform, PrimitiveType.Cube, "Boot_L",
+                new Vector3(-0.17f, 0.09f, 0.06f), new Vector3(0.21f, 0.18f, 0.32f), Vector3.zero, bootMat);
+            AddPart(go.transform, PrimitiveType.Cube, "Boot_R",
+                new Vector3(0.17f, 0.09f, 0.06f), new Vector3(0.21f, 0.18f, 0.32f), Vector3.zero, bootMat);
+            AddPart(go.transform, PrimitiveType.Cube, "Gun_Body",
+                new Vector3(0.30f, 1.24f, 0.34f), new Vector3(0.08f, 0.16f, 0.90f),
+                new Vector3(0f, -18f, 0f), gunMat);
+            AddPart(go.transform, PrimitiveType.Cylinder, "Gun_Barrel",
+                new Vector3(0.42f, 1.28f, 0.86f), new Vector3(0.05f, 0.22f, 0.05f),
+                new Vector3(90f, -18f, 0f), gunMat);
+            AddPart(go.transform, PrimitiveType.Cube, "Gun_Mag",
+                new Vector3(0.27f, 1.08f, 0.28f), new Vector3(0.07f, 0.24f, 0.13f),
+                new Vector3(0f, -18f, 0f), gunMat);
+        }
+
+        var capsuleCol = go.GetComponent<CapsuleCollider>();
+        if (capsuleCol != null) Object.DestroyImmediate(capsuleCol);
         var cc = go.AddComponent<CharacterController>();
         cc.height = 2f;
         cc.radius = 0.4f;
@@ -1434,6 +1463,103 @@ public static class BattlegroundXSceneGenerator
         if (col != null) Object.DestroyImmediate(col);   // CharacterController is the hitbox
         p.layer = LayerMask.NameToLayer("Player") >= 0 ? LayerMask.NameToLayer("Player") : 0;
         return p;
+    }
+
+    /// <summary>Scale the imported model to the given height and drop its
+    /// feet onto the parent's ground plane (parent sits at the origin here).</summary>
+    private static void NormalizeModelHeight(GameObject model, float target)
+    {
+        var rends = model.GetComponentsInChildren<Renderer>();
+        if (rends.Length == 0) return;
+        Bounds b = rends[0].bounds;
+        for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
+        if (b.size.y < 1e-4f) return;
+
+        model.transform.localScale = Vector3.one * (target / b.size.y);
+
+        rends = model.GetComponentsInChildren<Renderer>();
+        b = rends[0].bounds;
+        for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
+        var lp = model.transform.localPosition;
+        lp.y -= b.min.y;
+        model.transform.localPosition = lp;
+    }
+
+    /// <summary>Copy the model's animation clips with curve paths re-prefixed
+    /// so the ROOT Animator can drive bones living under the model child.</summary>
+    private static void SaveRemappedClips(GameObject srcPrefab, string pathPrefix)
+    {
+        if (!AssetDatabase.IsValidFolder("Assets/Models/Clips"))
+            AssetDatabase.CreateFolder("Assets/Models", "Clips");
+
+        string srcPath = AssetDatabase.GetAssetPath(srcPrefab);
+        foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(srcPath))
+        {
+            var src = obj as AnimationClip;
+            if (src == null || src.name.StartsWith("__preview__")) continue;
+
+            string outPath = "Assets/Models/Clips/" + src.name + ".anim";
+            AssetDatabase.DeleteAsset(outPath);   // idempotent rebuild
+
+            var dup = Object.Instantiate(src);
+            dup.name = src.name;
+            dup.hideFlags = HideFlags.None;
+
+            var srcBindings = AnimationUtility.GetCurveBindings(src);
+            var newBindings = new EditorCurveBinding[srcBindings.Length];
+            var curves      = new AnimationCurve[srcBindings.Length];
+            for (int i = 0; i < srcBindings.Length; i++)
+            {
+                var b = srcBindings[i];
+                b.path = string.IsNullOrEmpty(b.path) ? pathPrefix : pathPrefix + "/" + b.path;
+                newBindings[i] = b;
+                curves[i]      = AnimationUtility.GetEditorCurve(src, srcBindings[i]);
+            }
+            AnimationUtility.SetEditorCurves(dup, newBindings, curves);
+
+            AssetDatabase.CreateAsset(dup, outPath);
+        }
+    }
+
+    /// <summary>Attach the M4A1 (if fetched by CI) to the right-hand bone.</summary>
+    private static void AttachWeapon(GameObject model)
+    {
+        if (!System.IO.File.Exists("Assets/Models/M4A1.glb")) return;
+        var weaponPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/M4A1.glb");
+        if (weaponPrefab == null) return;
+
+        Transform hand = null;
+        foreach (var t in model.GetComponentsInChildren<Transform>())
+            if (t.name.EndsWith("RightHand")) { hand = t; break; }
+        if (hand == null)
+        {
+            Debug.LogWarning("[BattlegroundX] RightHand bone not found — weapon skipped.");
+            return;
+        }
+
+        var weapon = (GameObject)PrefabUtility.InstantiatePrefab(weaponPrefab);
+        weapon.name = "Weapon_M4A1";
+        weapon.transform.SetParent(hand, false);
+
+        foreach (var c in weapon.GetComponentsInChildren<Collider>())
+            Object.DestroyImmediate(c);
+        var weaponAnim = weapon.GetComponent<Animator>();
+        if (weaponAnim != null) Object.DestroyImmediate(weaponAnim);
+
+        // Longest side ≈ 0.85 m regardless of source units.
+        var rends = weapon.GetComponentsInChildren<Renderer>();
+        if (rends.Length > 0)
+        {
+            Bounds b = rends[0].bounds;
+            for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
+            float maxDim = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+            if (maxDim > 1e-4f)
+                weapon.transform.localScale = Vector3.one * (0.85f / maxDim);
+        }
+
+        // Grip tune for the Mixamo right hand (blind first pass).
+        weapon.transform.localPosition = new Vector3(0.02f, 0f, 0.06f);
+        weapon.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
     }
 
     /// <summary>Pin a RectTransform to a corner/edge anchor so it can never

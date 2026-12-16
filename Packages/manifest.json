@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.atteneder.gltfast": "https://github.com/atteneder/glTFast.git#com.atteneder.gltfast/6.9.1",
     "com.unity.netcode.gameobjects": "1.8.1",
     "com.unity.transport": "2.2.1",
     "com.unity.services.core": "1.12.5",

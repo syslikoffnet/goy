@@ -78,6 +78,21 @@ jobs:
           echo "::error::game-ci CLI installation failed after 5 attempts"
           exit 1
 
+      - name: Fetch model assets
+        run: |
+          mkdir -p Assets/Models
+          # M4A1 rifle (MIT, DVI_G8) is stored in Git LFS on the source repo —
+          # the runner has full network, so fetch the real blob here.
+          curl -fsSL --retry 3 \
+            "https://media.githubusercontent.com/media/JoseRamonRenteroJimenez/DVI_G8/main/assets/glb/M4A1.glb" \
+            -o Assets/Models/M4A1.glb || true
+          if [ "$(head -c4 Assets/Models/M4A1.glb 2>/dev/null)" = "glTF" ]; then
+            echo "M4A1.glb OK: $(stat -c%s Assets/Models/M4A1.glb) bytes"
+          else
+            echo "::warning::M4A1 fetch failed — weapon will be skipped"
+            rm -f Assets/Models/M4A1.glb
+          fi
+
       - name: Generate scene (batch)
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -237,6 +252,19 @@ jobs:
           done
           echo "::error::game-ci CLI installation failed after 5 attempts"
           exit 1
+
+      - name: Fetch model assets
+        run: |
+          mkdir -p Assets/Models
+          curl -fsSL --retry 3 \
+            "https://media.githubusercontent.com/media/JoseRamonRenteroJimenez/DVI_G8/main/assets/glb/M4A1.glb" \
+            -o Assets/Models/M4A1.glb || true
+          if [ "$(head -c4 Assets/Models/M4A1.glb 2>/dev/null)" = "glTF" ]; then
+            echo "M4A1.glb OK: $(stat -c%s Assets/Models/M4A1.glb) bytes"
+          else
+            echo "::warning::M4A1 fetch failed — weapon will be skipped"
+            rm -f Assets/Models/M4A1.glb
+          fi
 
       - name: Generate scene (batch)
         env:
