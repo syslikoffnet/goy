@@ -82,3 +82,8 @@ serviceAccountKey.json
 
 # Scene backup
 *.unity.backup
+
+# Fetched at CI time (Git LFS blob from source repo) — not committed
+Assets/Models/M4A1.glb
+# Generated animation clips (rewritten copies of Soldier.glb takes)
+Assets/Models/Clips/
