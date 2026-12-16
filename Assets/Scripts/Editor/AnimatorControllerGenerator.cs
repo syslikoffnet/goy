@@ -169,7 +169,10 @@ public static class AnimatorControllerGenerator
 
     private static void AssignClip(AnimatorStateMachine sm, string stateName, string clipName)
     {
-        var state = sm.FindState(stateName);
+        // AnimatorStateMachine has no FindState in Unity 2022 — scan children.
+        AnimatorState state = null;
+        foreach (var child in sm.states)
+            if (child.state.name == stateName) { state = child.state; break; }
         if (state == null) return;
         var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(
             "Assets/Models/Clips/" + clipName + ".anim");
