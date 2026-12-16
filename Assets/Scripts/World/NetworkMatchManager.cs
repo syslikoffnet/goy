@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
@@ -10,11 +10,14 @@ public class NetworkMatchManager : NetworkBehaviour
     public static NetworkMatchManager Instance { get; private set; }
 
     [Header("Settings")]
-    [SerializeField] private float lobbyWaitTime   = 15f;
+    [SerializeField] private float pairGraceTime    = 3f;    // two+ players in → brief grace
+    [SerializeField] private float soloStartDelay   = 12f;   // nobody joined → start anyway
     [SerializeField] private float countdownTime   = 5f;
     [SerializeField] private float matchDuration   = 900f;
     [SerializeField] private float returnToLobbyDelay = 10f;
     [SerializeField] private int   minPlayersToStart  = 2;
+
+    private bool _forceStart;
 
     
     public NetworkVariable<MatchPhase> Phase = new(MatchPhase.Lobby,
@@ -66,16 +69,26 @@ public class NetworkMatchManager : NetworkBehaviour
     
     private IEnumerator LobbyLoop()
     {
+        _forceStart = false;
         float waited = 0f;
         while (Phase.Value == MatchPhase.Lobby)
         {
             waited += Time.deltaTime;
             int connected = NetworkManager.Singleton.ConnectedClientsList.Count;
-            if (connected >= minPlayersToStart && waited >= lobbyWaitTime)
-                break;
+            // Two+ players are in → short grace, then go.
+            if (connected >= minPlayersToStart && waited >= pairGraceTime) break;
+            // Nobody joined → start a solo match anyway; the game must be playable alone.
+            if (waited >= soloStartDelay) break;
+            // Everyone currently connected pressed READY (or host forced it).
+            if (_forceStart) break;
             yield return null;
         }
         StartCoroutine(CountdownLoop());
+    }
+
+    public void RequestForceStart()
+    {
+        if (IsServer) _forceStart = true;
     }
 
     private IEnumerator CountdownLoop()
@@ -114,7 +127,12 @@ public class NetworkMatchManager : NetworkBehaviour
         TimeRemaining.Value = Mathf.Max(0f, TimeRemaining.Value - Time.deltaTime);
         UpdateAliveCount();
 
-        if (AliveCount.Value <= 1 && NetworkManager.Singleton.ConnectedClientsList.Count > 1)
+        // Don't decide the match while someone's player object is still spawning.
+        foreach (var c in NetworkManager.Singleton.ConnectedClientsList)
+            if (c.PlayerObject == null) return;
+
+        int connected = NetworkManager.Singleton.ConnectedClientsList.Count;
+        if (AliveCount.Value == 0 || (AliveCount.Value <= 1 && connected > 1))
             EndMatch(GetLastAliveId());
         else if (TimeRemaining.Value <= 0f)
             EndMatch(GetLastAliveId());
@@ -210,6 +228,29 @@ public class NetworkMatchManager : NetworkBehaviour
     }
 
     
-    private void OnClientConnected(ulong id)    => UpdateAliveCount();
+    private void OnClientConnected(ulong id)
+    {
+        UpdateAliveCount();
+        // Drop-in joiners enter a running match: put them on a spawn point
+        // as soon as their player object exists.
+        if (Phase.Value == MatchPhase.Countdown || Phase.Value == MatchPhase.InProgress)
+            StartCoroutine(TeleportWhenSpawned(id));
+    }
+
     private void OnClientDisconnect(ulong id)   => UpdateAliveCount();
+
+    private IEnumerator TeleportWhenSpawned(ulong id)
+    {
+        for (int i = 0; i < 30; i++)
+        {
+            yield return null;
+            if (NetworkManager.Singleton != null &&
+                NetworkManager.Singleton.ConnectedClients.TryGetValue(id, out var client) &&
+                client.PlayerObject != null)
+            {
+                SpawnManager.Instance?.TeleportToSpawn(id);
+                yield break;
+            }
+        }
+    }
 }

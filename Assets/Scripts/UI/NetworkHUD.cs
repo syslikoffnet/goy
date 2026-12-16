@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using Unity.Netcode;
@@ -63,6 +63,7 @@ public class NetworkHUD : MonoBehaviour
     private NetworkWeapon      _localWeapon;
     private PlayerInventory    _localInventory;
     private NetworkSafeZone    _zone;
+    private MatchPhase         _lastPhase = MatchPhase.Lobby;
 
     
     private void Awake()
@@ -145,6 +146,22 @@ public class NetworkHUD : MonoBehaviour
             float t = match.TimeRemaining.Value;
             if (timerText != null) timerText.text = $"{Mathf.FloorToInt(t/60):00}:{Mathf.FloorToInt(t%60):00}";
             if (phaseText != null) phaseText.text = match.Phase.Value.ToString();
+
+            // Phase transitions drive the lobby/countdown/connection panels.
+            if (match.Phase.Value != _lastPhase)
+            {
+                _lastPhase = match.Phase.Value;
+                RelaySessionUI.Instance?.OnPhaseChanged(_lastPhase, t);
+                if (_lastPhase == MatchPhase.Lobby)
+                {
+                    if (lobbyStatusPanel != null) lobbyStatusPanel.SetActive(true);
+                    LobbyManager.Instance?.ResetAllReady();
+                }
+                else if (_lastPhase == MatchPhase.Countdown && lobbyStatusPanel != null)
+                {
+                    lobbyStatusPanel.SetActive(false);
+                }
+            }
 
             if (match.MatchEnded.Value) ShowMatchEnd(match.WinnerClientId.Value);
         }

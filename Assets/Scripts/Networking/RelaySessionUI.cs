@@ -82,6 +82,7 @@ public class RelaySessionUI : MonoBehaviour
 
             if (NetworkManager.Singleton.StartHost())
             {
+                _lastJoinCode = code;
                 if (joinCodeText != null) joinCodeText.text = "JOIN CODE: " + code;
                 SetStatus("Hosting. Share the join code above.");
             }
@@ -107,7 +108,7 @@ public class RelaySessionUI : MonoBehaviour
             var transport = NetworkManager.Singleton.GetComponent<UnityTransport>();
             transport.SetRelayServerData(new RelayServerData(alloc, "dtls"));
 
-            if (NetworkManager.Singleton.StartClient()) SetStatus("Connecting to host…");
+            if (NetworkManager.Singleton.StartClient()) { _wasConnecting = true; SetStatus("Connecting to host…"); }
             else SetStatus("NetworkManager could not start client.");
         }
         catch (Exception e)
@@ -123,12 +124,17 @@ public class RelaySessionUI : MonoBehaviour
         if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
             NetworkManager.Singleton.Shutdown();
         if (joinCodeText != null) joinCodeText.text = "";
+        _lastJoinCode = null;
+        _wasInSession = false;
+        if (lobbyPanel != null) lobbyPanel.SetActive(true);
+        HideCountdown();
         SetStatus("Disconnected.");
     }
 
     
     public void ShowCountdown(float seconds)
     {
+        _countdownShown = true;
         if (lobbyPanel != null)      lobbyPanel.SetActive(false);
         if (countdownPanel != null)  countdownPanel.SetActive(true);
         if (countdownText != null)   countdownText.text = Mathf.CeilToInt(seconds).ToString();
@@ -136,7 +142,35 @@ public class RelaySessionUI : MonoBehaviour
 
     public void HideCountdown()
     {
+        _countdownShown = false;
         if (countdownPanel != null)  countdownPanel.SetActive(false);
+    }
+
+    // Called by NetworkHUD on every match phase transition.
+    public void OnPhaseChanged(MatchPhase phase, float timeRemaining)
+    {
+        string code = string.IsNullOrEmpty(_lastJoinCode) ? "" : $"  Your code: {_lastJoinCode}";
+        switch (phase)
+        {
+            case MatchPhase.Lobby:
+                if (lobbyPanel != null) lobbyPanel.SetActive(true);
+                HideCountdown();
+                SetStatus("Lobby — match starts automatically in a few seconds." + code);
+                break;
+            case MatchPhase.Countdown:
+                ShowCountdown(timeRemaining);
+                SetStatus($"Match starting in {Mathf.CeilToInt(timeRemaining)}…");
+                break;
+            case MatchPhase.InProgress:
+                if (lobbyPanel != null) lobbyPanel.SetActive(false);
+                HideCountdown();
+                SetStatus("FIGHT! Eliminate everyone." + code);
+                break;
+            case MatchPhase.Ended:
+                HideCountdown();
+                SetStatus("Match over.");
+                break;
+        }
     }
 
     
@@ -174,6 +208,10 @@ public class RelaySessionUI : MonoBehaviour
 
     private string _baseStatus = "";
     private int    _tapCount;
+    private string _lastJoinCode;
+    private bool   _wasConnecting;
+    private bool   _wasInSession;
+    private bool   _countdownShown;
 
     private void SetStatus(string msg)
     {
@@ -193,6 +231,36 @@ public class RelaySessionUI : MonoBehaviour
 
     private void Update()
     {
+        var nm = NetworkManager.Singleton;
+
+        // Session ended remotely (host left / connection lost) → bring the panel back.
+        if (_wasInSession && (nm == null || !nm.IsClient))
+        {
+            _wasInSession = false;
+            _lastJoinCode = null;
+            if (lobbyPanel != null) lobbyPanel.SetActive(true);
+            HideCountdown();
+            SetStatus("Disconnected — the match session ended.");
+        }
+        else if (nm != null && nm.IsClient)
+        {
+            _wasInSession = true;
+        }
+
+        // Join handshake finished.
+        if (_wasConnecting && nm != null && nm.IsConnectedClient)
+        {
+            _wasConnecting = false;
+            SetStatus("Connected — waiting for the match to start…");
+        }
+
+        // Live countdown numbers.
+        if (_countdownShown && countdownText != null)
+        {
+            var m = NetworkMatchManager.Instance;
+            if (m != null) countdownText.text = Mathf.CeilToInt(m.TimeRemaining.Value).ToString();
+        }
+
         if (!_servicesReady || _baseStatus == "") return;
         bool newTap = false;
         for (int i = 0; i < Input.touchCount; i++)

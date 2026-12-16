@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -39,16 +39,21 @@ public class LobbyManager : NetworkBehaviour
     }
 
     
+    private bool _localReady;
+
     public void ToggleReady()
     {
         if (!IsClient) return;
-        SetReadyServerRpc(!GetLocalReady());
+        _localReady = !_localReady;
+        SetReadyServerRpc(_localReady);
     }
 
-    private bool GetLocalReady()
+    public void ResetAllReady()
     {
-        ulong id = NetworkManager.Singleton.LocalClientId;
-        return _readyMap.TryGetValue(id, out bool r) && r;
+        if (!IsServer) return;
+        _readyMap.Clear();
+        _localReady = false;
+        RefreshCounts();
     }
 
     [ServerRpc(RequireOwnership = false)]
@@ -79,12 +84,16 @@ public class LobbyManager : NetworkBehaviour
         }
         ReadyCount.Value = ready;
         TotalCount.Value = total;
+        // Everyone currently connected is ready → skip the wait and start now.
+        if (IsServer && total >= 1 && ready == total)
+            NetworkMatchManager.Instance?.RequestForceStart();
         UpdateReadyStatusClientRpc(ready, total);
     }
 
     [ClientRpc]
     private void UpdateReadyStatusClientRpc(int ready, int total)
     {
+        if (ready == 0 && total == 0) _localReady = false;
         NetworkHUD.Instance?.UpdateReadyStatus(ready, total);
     }
 

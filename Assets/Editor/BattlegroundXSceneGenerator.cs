@@ -872,6 +872,7 @@ public static class BattlegroundXSceneGenerator
         mmRT.anchorMin = Vector2.zero; mmRT.anchorMax = Vector2.one;
         mmRT.offsetMin = new Vector2(4, 4); mmRT.offsetMax = new Vector2(-4, -4);
         var mmRawImage = minimapImageGo.GetComponent<RawImage>();
+        mmRawImage.raycastTarget = false;   // minimap must not eat touch input
 
         
         hudSO.FindProperty("minimapImage").objectReferenceValue = mmRawImage;
@@ -953,7 +954,60 @@ public static class BattlegroundXSceneGenerator
         vfxSO.FindProperty("screenFlashImage").objectReferenceValue = flashImg;
         vfxSO.ApplyModifiedPropertiesWithoutUndo();
 
-        // Connection panel must stay on top so nothing can swallow its taps
+        // ---- Mobile touch controls -------------------------------------
+        // Full-screen invisible layer (bottom-most) routes touches:
+        // bottom-left zone = floating joystick, everywhere else = look.
+        var touchLayerGo = new GameObject("TouchLayer", typeof(RectTransform), typeof(Image));
+        touchLayerGo.transform.SetParent(canvasGo.transform, false);
+        var tlRT = touchLayerGo.GetComponent<RectTransform>();
+        tlRT.anchorMin = Vector2.zero; tlRT.anchorMax = Vector2.one;
+        tlRT.offsetMin = Vector2.zero; tlRT.offsetMax = Vector2.zero;
+        touchLayerGo.GetComponent<Image>().color = Color.clear;
+
+        var joyBase = new GameObject("JoystickBase", typeof(RectTransform), typeof(Image));
+        joyBase.transform.SetParent(touchLayerGo.transform, false);
+        var jbRT = joyBase.GetComponent<RectTransform>();
+        jbRT.anchorMin = new Vector2(0, 0); jbRT.anchorMax = new Vector2(0, 0);
+        jbRT.pivot = new Vector2(0.5f, 0.5f);
+        jbRT.anchoredPosition = new Vector2(150, 150);
+        jbRT.sizeDelta = new Vector2(240, 240);
+        joyBase.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.22f);
+
+        var joyKnob = new GameObject("JoystickKnob", typeof(RectTransform), typeof(Image));
+        joyKnob.transform.SetParent(joyBase.transform, false);
+        var jkRT = joyKnob.GetComponent<RectTransform>();
+        jkRT.anchorMin = new Vector2(0.5f, 0.5f); jkRT.anchorMax = new Vector2(0.5f, 0.5f);
+        jkRT.sizeDelta = new Vector2(96, 96);
+        joyKnob.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.55f);
+
+        var fireBtn   = CreateButton(canvasGo.transform, "FireButton",   "FIRE",   new Vector2( 790, -390), null);
+        fireBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(210, 210);
+        fireBtn.transform.Find("Label").GetComponent<TMP_Text>().fontSize = 32;
+        var jumpBtn   = CreateButton(canvasGo.transform, "JumpButton",   "JUMP",   new Vector2( 555, -430), null);
+        jumpBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(150, 150);
+        jumpBtn.transform.Find("Label").GetComponent<TMP_Text>().fontSize = 26;
+        var reloadBtn = CreateButton(canvasGo.transform, "ReloadButton", "RELOAD", new Vector2( 870, -160), null);
+        reloadBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(150, 90);
+        var crouchBtn = CreateButton(canvasGo.transform, "CrouchButton", "CROUCH", new Vector2( 690, -170), null);
+        crouchBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(150, 90);
+        var medkitBtn = CreateButton(canvasGo.transform, "MedkitButton", "MED",    new Vector2( 350, -460), null);
+        medkitBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(140, 90);
+
+        var mim = touchLayerGo.AddComponent<MobileInputManager>();
+        var mimSO = new SerializedObject(mim);
+        mimSO.FindProperty("joystickBase").objectReferenceValue = jbRT;
+        mimSO.FindProperty("joystickKnob").objectReferenceValue = jkRT;
+        mimSO.FindProperty("lookPadRect").objectReferenceValue  = tlRT;
+        mimSO.FindProperty("fireButton").objectReferenceValue   = fireBtn;
+        mimSO.FindProperty("jumpButton").objectReferenceValue   = jumpBtn;
+        mimSO.FindProperty("reloadButton").objectReferenceValue = reloadBtn;
+        mimSO.FindProperty("crouchButton").objectReferenceValue = crouchBtn;
+        mimSO.FindProperty("medkitButton").objectReferenceValue = medkitBtn;
+        mimSO.ApplyModifiedPropertiesWithoutUndo();
+
+        // Touch layer sits at the very bottom of the canvas; everything
+        // interactive stays above it. Connection panel remains topmost.
+        touchLayerGo.transform.SetAsFirstSibling();
         connPanel.SetAsLastSibling();
     }
 
