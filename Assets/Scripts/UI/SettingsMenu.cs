@@ -1,4 +1,4 @@
-﻿using TMPro;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -53,6 +53,11 @@ public class SettingsMenu : MonoBehaviour
         
         if (closeButton != null) closeButton.onClick.AddListener(CloseSettings);
         if (applyButton != null) applyButton.onClick.AddListener(ApplyAndClose);
+
+        // Scene-generation listeners are not serialized — bind the gear at runtime.
+        var openGo = GameObject.Find("SettingsOpenButton");
+        var openBtn = openGo != null ? openGo.GetComponent<Button>() : null;
+        if (openBtn != null) openBtn.onClick.AddListener(ToggleSettings);
 
         
         if (mouseSensSlider  != null) mouseSensSlider.onValueChanged.AddListener(v => UpdateLabel(mouseSensLabel,  v, "Mouse Sens"));

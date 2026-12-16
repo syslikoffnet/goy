@@ -11,6 +11,7 @@ using Unity.Services.Core;
 using Unity.Services.Relay;
 using Unity.Services.Relay.Models;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 public class RelaySessionUI : MonoBehaviour
@@ -42,8 +43,27 @@ public class RelaySessionUI : MonoBehaviour
 
     private async void Start()
     {
+        BindSceneButtons();
         await InitializeServices();
         StartCoroutine(PlayerListRefresh());
+    }
+
+    // Button listeners added while the scene is GENERATED are not serialized
+    // into the .unity file — re-bind them here on device, otherwise the
+    // connection panel is dead (taps register, nothing happens).
+    private void BindSceneButtons()
+    {
+        BindButton("HostButton",   HostGame);
+        BindButton("VsBotsButton", HostGameWithBots);
+        BindButton("JoinButton",   JoinGame);
+        BindButton("LeaveButton",  LeaveGame);
+    }
+
+    private static void BindButton(string name, UnityEngine.Events.UnityAction handler)
+    {
+        var go = GameObject.Find(name);
+        var btn = go != null ? go.GetComponent<Button>() : null;
+        if (btn != null) btn.onClick.AddListener(handler);
     }
 
     
@@ -75,26 +95,47 @@ public class RelaySessionUI : MonoBehaviour
 
     private async Task HostGameImpl(bool withBots)
     {
-        if (!await EnsureReady()) return;
+        if (_opBusy) return;
+        _opBusy = true;
         try
         {
-            SetStatus("Creating Relay allocation…");
-            Allocation alloc = await RelayService.Instance.CreateAllocationAsync(maxConnections);
-            string code      = await RelayService.Instance.GetJoinCodeAsync(alloc.AllocationId);
+            // Services are best-effort for hosting: if Relay is unreachable we
+            // fall back to a local listen server so VS BOTS always works.
+            if (!await EnsureReady(requireServices: false)) return;
 
             var transport = NetworkManager.Singleton.GetComponent<UnityTransport>();
-            transport.SetRelayServerData(new RelayServerData(alloc, "dtls"));
+            string code = null;
+            try
+            {
+                SetStatus("Creating Relay allocation…");
+                Allocation alloc = await RelayService.Instance.CreateAllocationAsync(maxConnections);
+                code = await RelayService.Instance.GetJoinCodeAsync(alloc.AllocationId);
+                transport.SetRelayServerData(new RelayServerData(alloc, "dtls"));
+            }
+            catch (Exception e)
+            {
+                // Offline fallback: direct local host (no internet / relay down).
+                Debug.LogException(e);
+                code = null;
+                transport.SetRelayServerData(default);
+                transport.SetConnectionData("127.0.0.1", 7777);
+                SetStatus("Relay unavailable — starting OFFLINE host…");
+            }
 
             if (NetworkManager.Singleton.StartHost())
             {
                 _lastJoinCode = code;
-                if (joinCodeText != null) joinCodeText.text = "JOIN CODE: " + code;
+                if (joinCodeText != null)
+                    joinCodeText.text = code != null ? "JOIN CODE: " + code : "JOIN CODE: offline";
                 if (withBots)
                 {
-                    SetStatus("Hosting — bots incoming!");
+                    SetStatus(code != null ? "Hosting — bots incoming!"
+                                           : "Offline host — bots incoming!");
                     NetworkMatchManager.Instance?.RequestForceStart();
                 }
-                else SetStatus("Hosting. Share the join code above.");
+                else SetStatus(code != null
+                    ? "Hosting. Share the join code above."
+                    : "Offline host started (bots will fill in).");
             }
             else SetStatus("NetworkManager could not start host.");
         }
@@ -103,12 +144,21 @@ public class RelaySessionUI : MonoBehaviour
             SetStatus("Host failed: " + e.Message);
             Debug.LogException(e);
         }
+        finally { _opBusy = false; }
     }
 
     
     public async void JoinGame()
     {
-        if (!await EnsureReady()) return;
+        if (_opBusy) return;
+        _opBusy = true;
+        try { await JoinGameImpl(); }
+        finally { _opBusy = false; }
+    }
+
+    private async Task JoinGameImpl()
+    {
+        if (!await EnsureReady(requireServices: true)) return;
         string code = joinCodeInput != null ? joinCodeInput.text.Trim().ToUpperInvariant() : "";
         if (string.IsNullOrWhiteSpace(code)) { SetStatus("Enter a join code."); return; }
         try
@@ -205,10 +255,10 @@ public class RelaySessionUI : MonoBehaviour
     }
 
     
-    private async Task<bool> EnsureReady()
+    private async Task<bool> EnsureReady(bool requireServices)
     {
         if (!_servicesReady) await InitializeServices();
-        if (!_servicesReady) return false;
+        if (requireServices && !_servicesReady) return false;
         if (NetworkManager.Singleton == null)
         { SetStatus("Add NetworkManager + UnityTransport to the scene."); return false; }
         if (NetworkManager.Singleton.IsListening)
@@ -218,6 +268,8 @@ public class RelaySessionUI : MonoBehaviour
 
     private string _baseStatus = "";
     private int    _tapCount;
+    private bool   _opBusy;
+    private string _lastHit = "-";
     private string _lastJoinCode;
     private bool   _wasConnecting;
     private bool   _wasInSession;
@@ -236,7 +288,8 @@ public class RelaySessionUI : MonoBehaviour
     {
         if (statusText == null) return;
         string es = UnityEngine.EventSystems.EventSystem.current != null ? "on" : "OFF";
-        statusText.text = _baseStatus + "  [taps:" + _tapCount + " ES:" + es + "]";
+        statusText.text = _baseStatus + "  [taps:" + _tapCount + " ES:" + es +
+                          " hit:" + _lastHit + "]";
     }
 
     private void Update()
@@ -276,6 +329,19 @@ public class RelaySessionUI : MonoBehaviour
         for (int i = 0; i < Input.touchCount; i++)
             if (Input.GetTouch(i).phase == TouchPhase.Began) { _tapCount++; newTap = true; }
         if (Input.GetMouseButtonDown(0)) { _tapCount++; newTap = true; }
-        if (newTap) RefreshStatus();
+        if (newTap)
+        {
+            // Which UI graphic is on top under this tap? Shows instantly in the
+            // status line whether a button is hit or something eats the raycast.
+            var es = EventSystem.current;
+            if (es != null)
+            {
+                var ped = new PointerEventData(es) { position = Input.mousePosition };
+                var results = new List<RaycastResult>();
+                es.RaycastAll(ped, results);
+                _lastHit = results.Count > 0 ? results[0].gameObject.name : "none";
+            }
+            RefreshStatus();
+        }
     }
 }
