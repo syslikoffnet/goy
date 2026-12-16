@@ -19,6 +19,14 @@ public class NetworkMatchManager : NetworkBehaviour
 
     private bool _forceStart;
 
+    [Header("Bots")]
+    [SerializeField] private int targetTotalPlayers = 6;
+
+    private int _participantCount;
+    private readonly List<NetworkObject> _bots = new();
+
+    public int BotCount => _bots.Count;
+
     
     public NetworkVariable<MatchPhase> Phase = new(MatchPhase.Lobby,
         NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -116,7 +124,38 @@ public class NetworkMatchManager : NetworkBehaviour
         foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
             SpawnManager.Instance?.TeleportToSpawn(client.ClientId);
 
+        SpawnBots();
+        _participantCount = NetworkManager.Singleton.ConnectedClientsList.Count + _bots.Count;
+
         UpdateAliveCount();
+    }
+
+    private void SpawnBots()
+    {
+        if (_bots.Count > 0) return;
+        var nm = NetworkManager.Singleton;
+        var prefab = nm.NetworkConfig != null ? nm.NetworkConfig.PlayerPrefab : null;
+        if (prefab == null) return;
+
+        int want = Mathf.Max(0, targetTotalPlayers - nm.ConnectedClientsList.Count);
+        for (int i = 0; i < want; i++)
+        {
+            var go = Instantiate(prefab);
+            go.name = "Bot_" + (i + 1);
+
+            var cc = go.GetComponent<CharacterController>();
+            if (cc != null) cc.enabled = false;
+            var spawnMgr = SpawnManager.Instance;
+            if (spawnMgr != null) go.transform.position = spawnMgr.ReserveSpawnPosition();
+
+            go.AddComponent<BotController>();
+
+            var no = go.GetComponent<NetworkObject>();
+            if (no == null) { Destroy(go); continue; }
+            no.SpawnWithOwnership(NetworkManager.ServerClientId);
+            if (cc != null) cc.enabled = true;
+            _bots.Add(no);
+        }
     }
 
     
@@ -131,8 +170,7 @@ public class NetworkMatchManager : NetworkBehaviour
         foreach (var c in NetworkManager.Singleton.ConnectedClientsList)
             if (c.PlayerObject == null) return;
 
-        int connected = NetworkManager.Singleton.ConnectedClientsList.Count;
-        if (AliveCount.Value == 0 || (AliveCount.Value <= 1 && connected > 1))
+        if (AliveCount.Value == 0 || (AliveCount.Value <= 1 && _participantCount > 1))
             EndMatch(GetLastAliveId());
         else if (TimeRemaining.Value <= 0f)
             EndMatch(GetLastAliveId());
@@ -141,20 +179,19 @@ public class NetworkMatchManager : NetworkBehaviour
     private void UpdateAliveCount()
     {
         int count = 0;
-        foreach (var c in NetworkManager.Singleton.ConnectedClientsList)
-        {
-            var hp = c.PlayerObject?.GetComponent<NetworkHealth>();
-            if (hp != null && hp.IsAlive) count++;
-        }
+        foreach (var hp in FindObjectsOfType<NetworkHealth>())
+            if (hp.IsAlive) count++;
         AliveCount.Value = count;
     }
 
     private ulong GetLastAliveId()
     {
-        foreach (var c in NetworkManager.Singleton.ConnectedClientsList)
+        foreach (var hp in FindObjectsOfType<NetworkHealth>())
         {
-            var hp = c.PlayerObject?.GetComponent<NetworkHealth>();
-            if (hp != null && hp.IsAlive) return c.ClientId;
+            if (!hp.IsAlive) continue;
+            if (BotController.IsBot(hp.gameObject))
+                return BotController.DisplayId(hp.NetworkObject);
+            return hp.OwnerClientId;
         }
         return ulong.MaxValue;
     }
@@ -202,6 +239,11 @@ public class NetworkMatchManager : NetworkBehaviour
     private IEnumerator ReturnToLobby()
     {
         yield return new WaitForSeconds(returnToLobbyDelay);
+
+        foreach (var no in _bots)
+            if (no != null && no.IsSpawned) no.Despawn();
+        _bots.Clear();
+
         Phase.Value         = MatchPhase.Lobby;
         MatchEnded.Value    = false;
         WinnerClientId.Value = ulong.MaxValue;

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -79,17 +79,19 @@ public class NetworkHealth : NetworkBehaviour
         NotifyDeathClientRpc(killerId);
 
         
-        NetworkMatchManager.Instance?.RegisterEliminationOnServer(OwnerClientId, killerId);
+        ulong victimId = BotController.IsBot(gameObject)
+            ? BotController.DisplayId(NetworkObject)
+            : OwnerClientId;
+        NetworkMatchManager.Instance?.RegisterEliminationOnServer(victimId, killerId);
     }
 
     
     [ClientRpc]
     private void HitFeedbackClientRpc(int damage)
     {
-        if (IsOwner)
+        if (IsOwner && GetComponent<BotController>() == null)
         {
             AudioManager.Instance?.PlayHit();
-            
         }
     }
 
@@ -97,9 +99,8 @@ public class NetworkHealth : NetworkBehaviour
     private void NotifyDeathClientRpc(ulong killerId)
     {
         OnDied?.Invoke(killerId);
-        if (IsOwner)
+        if (IsOwner && GetComponent<BotController>() == null)
         {
-            
             GetComponent<SpectatorController>()?.EnterSpectate();
         }
     }

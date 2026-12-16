@@ -757,9 +757,11 @@ public static class BattlegroundXSceneGenerator
         var statusText  = CreateText(connPanel.transform,  "StatusText",      "Initializing…",         new Vector2(0, -90), 18);
         var playerList  = CreateText(connPanel.transform,  "PlayerListText",  "",                      new Vector2(0, -130), 16);
 
-        CreateButton(connPanel.transform, "HostButton",  "HOST",  new Vector2(-220, -175), () => relay.HostGame());
-        CreateButton(connPanel.transform, "JoinButton",  "JOIN",  new Vector2(0,    -175), () => relay.JoinGame());
-        CreateButton(connPanel.transform, "LeaveButton", "LEAVE", new Vector2( 220, -175), () => relay.LeaveGame());
+        CreateButton(connPanel.transform, "HostButton",  "HOST",     new Vector2(-285, -175), () => relay.HostGame());
+        var vsBotsBtn = CreateButton(connPanel.transform, "VsBotsButton", "VS BOTS", new Vector2(-95, -175), () => relay.HostGameWithBots());
+        vsBotsBtn.GetComponent<Image>().color = new Color(0.13f, 0.32f, 0.55f);
+        CreateButton(connPanel.transform, "JoinButton",  "JOIN",     new Vector2( 95,  -175), () => relay.JoinGame());
+        CreateButton(connPanel.transform, "LeaveButton", "LEAVE",    new Vector2( 285, -175), () => relay.LeaveGame());
 
         var relaySO = new SerializedObject(relay);
         relaySO.FindProperty("joinCodeInput").objectReferenceValue  = joinInput;

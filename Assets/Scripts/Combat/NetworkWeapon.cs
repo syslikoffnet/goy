@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -126,9 +126,14 @@ public class NetworkWeapon : NetworkBehaviour
             QueryTriggerInteraction.Ignore))
         {
             var target = hit.collider.GetComponentInParent<NetworkHealth>();
-            if (target != null && target.OwnerClientId != OwnerClientId)
+            // Compare objects, not OwnerClientId: bots and the host all have
+            // owner id 0 on the server, so ids would block bot-vs-human hits.
+            if (target != null && target.gameObject != gameObject)
             {
-                target.ApplyDamageOnServer(CurrentWeapon.damage, OwnerClientId);
+                ulong shooterId = BotController.IsBot(gameObject)
+                    ? BotController.DisplayId(NetworkObject)
+                    : OwnerClientId;
+                target.ApplyDamageOnServer(CurrentWeapon.damage, shooterId);
                 FireHitFeedbackClientRpc(hit.point, hit.normal);
             }
         }

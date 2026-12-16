@@ -68,7 +68,12 @@ public class RelaySessionUI : MonoBehaviour
     }
 
     
-    public async void HostGame()
+    public async void HostGame() => await HostGameImpl(false);
+
+    // Host and skip the lobby wait — bots fill the match immediately.
+    public async void HostGameWithBots() => await HostGameImpl(true);
+
+    private async Task HostGameImpl(bool withBots)
     {
         if (!await EnsureReady()) return;
         try
@@ -84,7 +89,12 @@ public class RelaySessionUI : MonoBehaviour
             {
                 _lastJoinCode = code;
                 if (joinCodeText != null) joinCodeText.text = "JOIN CODE: " + code;
-                SetStatus("Hosting. Share the join code above.");
+                if (withBots)
+                {
+                    SetStatus("Hosting — bots incoming!");
+                    NetworkMatchManager.Instance?.RequestForceStart();
+                }
+                else SetStatus("Hosting. Share the join code above.");
             }
             else SetStatus("NetworkManager could not start host.");
         }

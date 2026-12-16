@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -33,6 +33,8 @@ public class NetworkSafeZone : NetworkBehaviour
 
     [Header("Visual")]
     [SerializeField] private Transform visualRing;
+
+    public Vector3 ZoneCenter => zoneCenter;
 
     
     public NetworkVariable<float> CurrentRadius = new(180f,

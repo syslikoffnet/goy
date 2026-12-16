@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -83,4 +83,7 @@ public class SpawnManager : NetworkBehaviour
     }
 
     public void ResetSpawnPoints() => _usedIndices.Clear();
+
+    /// <summary>Reserves a spawn point for a server-spawned player (bots).</summary>
+    public Vector3 ReserveSpawnPosition() => PickSpawnPosition(Vector3.zero);
 }

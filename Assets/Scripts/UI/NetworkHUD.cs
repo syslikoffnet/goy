@@ -184,12 +184,16 @@ public class NetworkHUD : MonoBehaviour
     
     public void ShowElimination(ulong eliminatedId, ulong killerId, int placement)
     {
+        string victim = PlayerLabel(eliminatedId);
         string msg = killerId == ulong.MaxValue
-            ? $"Client {eliminatedId} eliminated (#{placement})"
-            : $"Client {killerId} eliminated Client {eliminatedId} (#{placement})";
+            ? $"{victim} died (#{placement})"
+            : $"{PlayerLabel(killerId)} eliminated {victim} (#{placement})";
 
         AddKillFeedEntry(msg);
     }
+
+    private static string PlayerLabel(ulong id) =>
+        id >= BotController.BotIdBase ? "BOT" : $"Client {id}";
 
     private void AddKillFeedEntry(string msg)
     {
@@ -227,6 +231,7 @@ public class NetworkHUD : MonoBehaviour
         if (matchResultText != null)
             matchResultText.text = isWinner ? "🏆 WINNER WINNER!" :
                                    winnerId == ulong.MaxValue ? "MATCH OVER" :
+                                   winnerId >= BotController.BotIdBase ? "🤖 BOT WINS!" :
                                    $"Winner: Client {winnerId}";
 
         if (statsText != null && _localHealth != null)

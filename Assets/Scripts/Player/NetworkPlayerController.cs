@@ -54,6 +54,9 @@ public class NetworkPlayerController : NetworkBehaviour
     
     private Vector2 _mobileMove;
     private Vector2 _mobileLookDelta;
+    private bool     _botActive;
+    private Vector2 _botMove;
+    private Vector2 _botLook;
 
     
     private Transform _cameraTransform;
@@ -69,7 +72,10 @@ public class NetworkPlayerController : NetworkBehaviour
         bool owner = IsOwner;
         if (playerCamera != null)
         {
-            playerCamera.gameObject.SetActive(owner);
+            // Bots keep their camera inactive so it never stacks with the
+            // real player camera on the host — TryFire still finds it via
+            // GetComponentInChildren(true) for aim direction.
+            playerCamera.gameObject.SetActive(owner && GetComponent<BotController>() == null);
             _cameraTransform = playerCamera.transform;
         }
         if (cameraPivot != null) cameraPivot.gameObject.SetActive(owner);
@@ -132,6 +138,7 @@ public class NetworkPlayerController : NetworkBehaviour
 
     private Vector2 GetMoveInput()
     {
+        if (_botActive) return _botMove;
 #if UNITY_ANDROID && !UNITY_EDITOR
         return _mobileMove;
 #else
@@ -191,6 +198,13 @@ public class NetworkPlayerController : NetworkBehaviour
     
     private void HandleCameraRotation()
     {
+        if (_botActive)
+        {
+            Vector2 l = _botLook;
+            _botLook = Vector2.zero;
+            ApplyLook(l);
+            return;
+        }
 #if UNITY_ANDROID && !UNITY_EDITOR
         Vector2 look = _mobileLookDelta;
         _mobileLookDelta = Vector2.zero;
@@ -232,4 +246,10 @@ public class NetworkPlayerController : NetworkBehaviour
     
     public Camera PlayerCamera => playerCamera;
     public bool   LocalIsAiming => _isAiming;
+    public float  LookPitch => _pitch;
+
+    // ---- server-side bot input ---------------------------------------
+    public void BotActivate()             => _botActive = true;
+    public void BotSetMove(Vector2 v)     { if (_botActive) _botMove = Vector2.ClampMagnitude(v, 1f); }
+    public void BotAddLook(Vector2 delta) { if (_botActive) _botLook += delta; }
 }
