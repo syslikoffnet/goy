@@ -22,6 +22,9 @@ public static class BattlegroundXSceneGenerator
     public static void Generate()
     {
         EnsureFolders();
+        // Procedural textures (idempotent, deterministic) — needed before
+        // any material is created below.
+        BattlegroundX.EditorTools.TextureGenerator.EnsureGenerated();
 
         
         var playerPrefab     = CreatePlayerPrefab();
@@ -105,7 +108,7 @@ public static class BattlegroundXSceneGenerator
         ground.name = "Terrain_Ground";
         ground.transform.localScale = new Vector3(36, 1, 36);  
         ground.transform.position   = Vector3.zero;
-        SetColor(ground, new Color(0.25f, 0.42f, 0.18f));
+        SetTexture(ground, "Grass", new Color(0.85f, 1f, 0.82f), 48f, 48f);
         ground.tag   = "Ground";
         ground.layer = LayerMask.NameToLayer("Ground") >= 0 ? LayerMask.NameToLayer("Ground") : 0;
 
@@ -117,7 +120,7 @@ public static class BattlegroundXSceneGenerator
             hill.name = "Hill_" + i;
             hill.transform.position   = new Vector3(hillData[i,0], 2.5f, hillData[i,2]);
             hill.transform.localScale = new Vector3(30, 5, 30);
-            SetColor(hill, new Color(0.3f, 0.5f, 0.2f));
+            SetTexture(hill, "Grass", new Color(0.8f, 0.95f, 0.75f), 8f, 8f);
         }
     }
 
@@ -146,8 +149,9 @@ public static class BattlegroundXSceneGenerator
         r.transform.position   = pos;
         r.transform.localScale = scale;
         r.transform.eulerAngles = new Vector3(0, yRot, 0);
-        SetColor(r, new Color(0.3f, 0.3f, 0.3f));
-        Object.DestroyImmediate(r.GetComponent<BoxCollider>());  
+        SetTexture(r, "Asphalt", new Color(0.85f, 0.85f, 0.85f),
+            Mathf.Max(1f, scale.x / 2.5f), Mathf.Max(1f, scale.z / 2.5f));
+        Object.DestroyImmediate(r.GetComponent<BoxCollider>());
     }
 
     
@@ -417,7 +421,8 @@ public static class BattlegroundXSceneGenerator
         w.transform.SetParent(parent);
         w.transform.localPosition = localPos;
         w.transform.localScale    = size;
-        SetColor(w, new Color(0.72f, 0.65f, 0.55f));
+        SetTexture(w, "Brick", new Color(0.95f, 0.9f, 0.82f),
+            Mathf.Max(1f, size.x / 2f), Mathf.Max(1f, size.y / 2f));
         w.layer = LayerMask.NameToLayer("Building") >= 0 ? LayerMask.NameToLayer("Building") : 0;
     }
 
@@ -463,7 +468,7 @@ public static class BattlegroundXSceneGenerator
         trunk.transform.SetParent(root.transform);
         trunk.transform.localPosition = new Vector3(0, h * 0.5f, 0);
         trunk.transform.localScale    = new Vector3(0.3f, h * 0.5f, 0.3f);
-        SetColor(trunk, new Color(0.36f, 0.22f, 0.1f));
+        SetTexture(trunk, "Wood", new Color(0.75f, 0.62f, 0.5f), 1f, 2f);
 
         
         var canopy = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -471,8 +476,9 @@ public static class BattlegroundXSceneGenerator
         canopy.transform.SetParent(root.transform);
         canopy.transform.localPosition = new Vector3(0, h + canR * 0.5f, 0);
         canopy.transform.localScale    = new Vector3(canR * 2, canR * 1.5f, canR * 2);
-        SetColor(canopy, new Color(0.1f + (float)rng.NextDouble() * 0.2f,
-                                   0.4f + (float)rng.NextDouble() * 0.3f, 0.1f));
+        SetTexture(canopy, "Leaf",
+            new Color(0.7f + (float)rng.NextDouble() * 0.5f,
+                      0.8f + (float)rng.NextDouble() * 0.4f, 0.7f), 2f, 2f);
     }
 
     
@@ -499,7 +505,7 @@ public static class BattlegroundXSceneGenerator
                 0.8f + (float)rng.NextDouble() * 1.5f,
                 1f + (float)rng.NextDouble() * 2f);
             rock.transform.eulerAngles = new Vector3(0, (float)(rng.NextDouble() * 360), 0);
-            SetColor(rock, new Color(0.5f, 0.5f, 0.5f));
+            SetTexture(rock, "Stone", new Color(0.9f, 0.9f, 0.9f), 1.5f, 1.5f);
         }
 
         
@@ -513,7 +519,7 @@ public static class BattlegroundXSceneGenerator
             sb.transform.position   = new Vector3(x, 0.6f, z);
             sb.transform.localScale = new Vector3(3, 1.2f, 0.5f);
             sb.transform.eulerAngles = new Vector3(0, (float)(rng.NextDouble() * 360), 0);
-            SetColor(sb, new Color(0.76f, 0.70f, 0.50f));
+            SetTexture(sb, "Fabric", new Color(0.95f, 0.9f, 0.7f), 3f, 1.2f);
         }
 
         
@@ -526,7 +532,7 @@ public static class BattlegroundXSceneGenerator
             barrel.transform.SetParent(parent);
             barrel.transform.position   = new Vector3(x, 0.6f, z);
             barrel.transform.localScale = new Vector3(0.5f, 0.6f, 0.5f);
-            SetColor(barrel, new Color(0.2f, 0.2f, 0.2f));
+            SetTexture(barrel, "Metal", new Color(0.55f, 0.55f, 0.6f), 1f, 1f);
         }
     }
 
@@ -537,8 +543,9 @@ public static class BattlegroundXSceneGenerator
     {
         var parent = new GameObject("Bridges").transform;
         
-        CreateBridge(parent, "Bridge_NS", new Vector3(0, 2f, 0),   new Vector3(4, 0.4f, 30));
-        CreateBridge(parent, "Bridge_EW", new Vector3(0, 2f, 0),   new Vector3(30, 0.4f, 4));
+        // y=2.6 keeps 0.4 m of headroom: a 2 m capsule walks under freely.
+        CreateBridge(parent, "Bridge_NS", new Vector3(0, 2.6f, 0), new Vector3(4, 0.4f, 30));
+        CreateBridge(parent, "Bridge_EW", new Vector3(0, 2.6f, 0), new Vector3(30, 0.4f, 4));
     }
 
     private static void CreateBridge(Transform parent, string name, Vector3 pos, Vector3 size)
@@ -548,7 +555,8 @@ public static class BattlegroundXSceneGenerator
         b.transform.SetParent(parent);
         b.transform.position   = pos;
         b.transform.localScale = size;
-        SetColor(b, new Color(0.55f, 0.5f, 0.45f));
+        SetTexture(b, "Wood", new Color(0.9f, 0.85f, 0.78f),
+            Mathf.Max(1f, size.x / 2f), Mathf.Max(1f, size.z / 2f));
         
         for (int s = -1; s <= 1; s += 2)
         {
@@ -744,6 +752,7 @@ public static class BattlegroundXSceneGenerator
         var scaler = canvasGo.GetComponent<CanvasScaler>();
         scaler.uiScaleMode       = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080);
+        scaler.matchWidthOrHeight = 0f;   // width-match: visible canvas is always ±960 wide
 
         
         var connPanel   = CreatePanel(canvasGo.transform, "ConnectionPanel",
@@ -772,22 +781,40 @@ public static class BattlegroundXSceneGenerator
 
         
         
-        var healthText   = CreateText(canvasGo.transform, "HealthText",  "HP: 100", new Vector2(-820, -520), 28);
-        
-        var healthSlider = CreateSlider(canvasGo.transform, "HealthSlider", new Vector2(-820, -545));
+        // HUD texts are corner-anchored: offsets are safe on every aspect
+        // (visible canvas is always ±960 wide; height shrinks to ~±411 on 21:9).
+        // HP stack sits bottom-center-left: right of the joystick (x≥310),
+        // left of the FIRE button (x≤610) — safe on every aspect ratio.
+        var healthText   = CreateText(canvasGo.transform, "HealthText",  "HP: 100", Vector2.zero, 28);
+        AnchorTo(healthText.rectTransform, new Vector2(0.5f, 0f), new Vector2(-500, 30));
+        healthText.rectTransform.sizeDelta = new Vector2(300, 40);
 
-        
-        var ammoText      = CreateText(canvasGo.transform, "AmmoText",      "30 / 150",    new Vector2(820, -520), 28);
-        var weaponText    = CreateText(canvasGo.transform, "WeaponNameText","Assault Rifle",new Vector2(820, -550), 20);
-        var reloadingText = CreateText(canvasGo.transform, "ReloadingText", "RELOADING…",  new Vector2(820, -575), 20);
+        var healthSlider = CreateSlider(canvasGo.transform, "HealthSlider", Vector2.zero);
+        AnchorTo(healthSlider.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(-500, 65));
 
-        
-        var playersText = CreateText(canvasGo.transform, "PlayersText",    "⬟ 10",   new Vector2(820, 520), 26);
-        var timerText   = CreateText(canvasGo.transform, "TimerText",      "15:00",   new Vector2(0,  520), 32);
-        var phaseText   = CreateText(canvasGo.transform, "PhaseText",      "Lobby",   new Vector2(0,  490), 20);
+        var ammoText      = CreateText(canvasGo.transform, "AmmoText",      "30 / 150",    Vector2.zero, 28);
+        AnchorTo(ammoText.rectTransform, new Vector2(1f, 1f), new Vector2(-170, -115));
+        ammoText.rectTransform.sizeDelta = new Vector2(300, 40);
+        var weaponText    = CreateText(canvasGo.transform, "WeaponNameText","Assault Rifle",Vector2.zero, 20);
+        AnchorTo(weaponText.rectTransform, new Vector2(1f, 1f), new Vector2(-170, -150));
+        weaponText.rectTransform.sizeDelta = new Vector2(300, 34);
+        var reloadingText = CreateText(canvasGo.transform, "ReloadingText", "RELOADING…",  Vector2.zero, 20);
+        AnchorTo(reloadingText.rectTransform, new Vector2(1f, 1f), new Vector2(-170, -183));
+        reloadingText.rectTransform.sizeDelta = new Vector2(300, 34);
 
-        
-        var zoneText    = CreateText(canvasGo.transform, "ZoneText",       "SAFE",    new Vector2(820, 490), 22);
+        var playersText = CreateText(canvasGo.transform, "PlayersText",    "⬟ 10",   Vector2.zero, 26);
+        AnchorTo(playersText.rectTransform, new Vector2(1f, 1f), new Vector2(-170, -40));
+        playersText.rectTransform.sizeDelta = new Vector2(300, 40);
+        var timerText   = CreateText(canvasGo.transform, "TimerText",      "15:00",   Vector2.zero, 32);
+        AnchorTo(timerText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -40));
+        timerText.rectTransform.sizeDelta = new Vector2(300, 44);
+        var phaseText   = CreateText(canvasGo.transform, "PhaseText",      "Lobby",   Vector2.zero, 20);
+        AnchorTo(phaseText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -80));
+        phaseText.rectTransform.sizeDelta = new Vector2(300, 34);
+
+        var zoneText    = CreateText(canvasGo.transform, "ZoneText",       "SAFE",    Vector2.zero, 22);
+        AnchorTo(zoneText.rectTransform, new Vector2(1f, 1f), new Vector2(-170, -77));
+        zoneText.rectTransform.sizeDelta = new Vector2(300, 36);
 
         
         var killFeedGo = new GameObject("KillFeedContainer", typeof(RectTransform), typeof(VerticalLayoutGroup));
@@ -796,7 +823,7 @@ public static class BattlegroundXSceneGenerator
         kfRT.anchorMin        = new Vector2(1,0.5f);
         kfRT.anchorMax        = new Vector2(1,0.5f);
         kfRT.pivot            = new Vector2(1,0.5f);
-        kfRT.anchoredPosition = new Vector2(-20, 0);
+        kfRT.anchoredPosition = new Vector2(-20, 270);  // above minimap & button cluster
         kfRT.sizeDelta        = new Vector2(400, 200);
         var vlg = killFeedGo.GetComponent<VerticalLayoutGroup>();
         vlg.childAlignment    = TextAnchor.LowerRight;
@@ -894,7 +921,9 @@ public static class BattlegroundXSceneGenerator
 
         
         var pingText = CreateText(canvasGo.transform, "PingText", "Ping: -- ms",
-            new Vector2(-820f, 520f), 18f);
+            Vector2.zero, 18f);
+        AnchorTo(pingText.rectTransform, new Vector2(0.5f, 0f), new Vector2(-500f, 95f));
+        pingText.rectTransform.sizeDelta = new Vector2(300f, 30f);
         pingText.color = Color.green;
 
         
@@ -929,7 +958,9 @@ public static class BattlegroundXSceneGenerator
 
         
         var settingsOpenBtn = CreateButton(canvasGo.transform, "SettingsOpenButton", "⚙",
-            new Vector2(-820f, 490f), null);
+            Vector2.zero, null);
+        AnchorTo(settingsOpenBtn.GetComponent<RectTransform>(), new Vector2(1f, 1f),
+            new Vector2(-450f, -40f));   // clear of the connection panel and HUD stats
 
         
         var smSO = new SerializedObject(settingsMenu);
@@ -994,23 +1025,33 @@ public static class BattlegroundXSceneGenerator
         jkRT.sizeDelta = new Vector2(96, 96);
         joyKnob.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.55f);
 
-        var fireBtn   = CreateButton(canvasGo.transform, "FireButton",   "FIRE",   new Vector2( 810, -370), null);
+        // Touch buttons: all anchored to the bottom-right corner — offsets
+        // stay inside the visible area on every aspect (21:9 worst case is
+        // ±960 × ±411 canvas units; deepest button reaches y=-400).
+        var fireBtn   = CreateButton(canvasGo.transform, "FireButton",   "FIRE",   Vector2.zero, null);
         fireBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(200, 200);
+        AnchorTo(fireBtn.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(-150, -300));
         fireBtn.transform.Find("Label").GetComponent<TMP_Text>().fontSize = 32;
-        var aimBtn    = CreateButton(canvasGo.transform, "AimButton",    "AIM",    new Vector2( 630, -300), null);
+        var aimBtn    = CreateButton(canvasGo.transform, "AimButton",    "AIM",    Vector2.zero, null);
         aimBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(130, 130);
+        AnchorTo(aimBtn.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(-330, -300));
         aimBtn.transform.Find("Label").GetComponent<TMP_Text>().fontSize = 24;
-        var jumpBtn   = CreateButton(canvasGo.transform, "JumpButton",   "JUMP",   new Vector2( 480, -430), null);
+        var jumpBtn   = CreateButton(canvasGo.transform, "JumpButton",   "JUMP",   Vector2.zero, null);
         jumpBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(150, 150);
+        AnchorTo(jumpBtn.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(-340, -140));
         jumpBtn.transform.Find("Label").GetComponent<TMP_Text>().fontSize = 26;
-        var reloadBtn = CreateButton(canvasGo.transform, "ReloadButton", "RELOAD", new Vector2( 875, -140), null);
+        var reloadBtn = CreateButton(canvasGo.transform, "ReloadButton", "RELOAD", Vector2.zero, null);
         reloadBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(140, 80);
-        var crouchBtn = CreateButton(canvasGo.transform, "CrouchButton", "CROUCH", new Vector2( 715, -140), null);
+        AnchorTo(reloadBtn.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(-500, -60));
+        var crouchBtn = CreateButton(canvasGo.transform, "CrouchButton", "CROUCH", Vector2.zero, null);
         crouchBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(140, 80);
-        var swapBtn   = CreateButton(canvasGo.transform, "SwapButton",   "SWAP",   new Vector2( 555, -140), null);
+        AnchorTo(crouchBtn.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(-650, -60));
+        var swapBtn   = CreateButton(canvasGo.transform, "SwapButton",   "SWAP",   Vector2.zero, null);
         swapBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(140, 80);
-        var medkitBtn = CreateButton(canvasGo.transform, "MedkitButton", "MED",    new Vector2( 330, -460), null);
+        AnchorTo(swapBtn.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(-800, -60));
+        var medkitBtn = CreateButton(canvasGo.transform, "MedkitButton", "MED",    Vector2.zero, null);
         medkitBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(140, 90);
+        AnchorTo(medkitBtn.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(-800, -175));
 
         var mim = touchLayerGo.AddComponent<MobileInputManager>();
         var mimSO = new SerializedObject(mim);
@@ -1085,9 +1126,28 @@ public static class BattlegroundXSceneGenerator
     {
         var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         go.name = "NetworkPlayer";
-        SetColor(go, new Color(0.25f, 0.55f, 0.9f));
+        SetTexture(go, "Fabric", new Color(0.3f, 0.55f, 0.9f), 2f, 2f);
 
-        
+        // Simple humanoid silhouette: head + vest (own colliders act as
+        // hitboxes for other players' raycasts).
+        int playerLayer = LayerMask.NameToLayer("Player") >= 0 ? LayerMask.NameToLayer("Player") : 0;
+        var head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        head.name = "Head";
+        head.transform.SetParent(go.transform, false);
+        head.transform.localPosition = new Vector3(0, 2.05f, 0);
+        head.transform.localScale    = Vector3.one * 0.55f;
+        SetColor(head, new Color(0.95f, 0.76f, 0.62f));
+        head.layer = playerLayer;
+        Object.DestroyImmediate(head.GetComponent<SphereCollider>());  // never self-collide
+        var vest = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        vest.name = "Vest";
+        vest.transform.SetParent(go.transform, false);
+        vest.transform.localPosition = new Vector3(0, 1.2f, 0f);
+        vest.transform.localScale    = new Vector3(0.78f, 0.75f, 0.55f);
+        SetTexture(vest, "Fabric", new Color(0.16f, 0.17f, 0.2f), 1f, 1f);
+        vest.layer = playerLayer;
+        Object.DestroyImmediate(vest.GetComponent<BoxCollider>());
+
         Object.DestroyImmediate(go.GetComponent<CapsuleCollider>());
         var cc = go.AddComponent<CharacterController>();
         cc.height = 2f;
@@ -1168,7 +1228,7 @@ public static class BattlegroundXSceneGenerator
         var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
         go.name = name;
         go.transform.localScale = new Vector3(0.5f, 0.5f, 0.5f);
-        SetColor(go, color);
+        SetTexture(go, "Wood", color, 1f, 1f);   // tinted wood keeps loot colours readable
 
         
         var col = go.GetComponent<BoxCollider>();
@@ -1306,6 +1366,37 @@ public static class BattlegroundXSceneGenerator
         mat.color = c;
         if (c.a < 1f) SetTransparent(mat);
         rend.sharedMaterial = mat;
+    }
+
+    /// <summary>Apply a generated texture with a tint (color multiplies the texture).</summary>
+    private static void SetTexture(GameObject go, string file, Color tint,
+        float tileX = 1f, float tileY = 1f)
+    {
+        var rend = go.GetComponent<Renderer>();
+        if (rend == null) return;
+        var mat  = new Material(Shader.Find("Standard") ?? Shader.Find("Diffuse"));
+        var tex  = AssetDatabase.LoadAssetAtPath<Texture2D>(
+            $"{BattlegroundX.EditorTools.TextureGenerator.Dir}/{file}.png");
+        if (tex != null)
+        {
+            mat.mainTexture      = tex;
+            mat.mainTextureScale = new Vector2(tileX, tileY);
+        }
+        mat.color = tint;
+        if (tint.a < 1f) SetTransparent(mat);
+        rend.sharedMaterial = mat;
+    }
+
+    /// <summary>Pin a RectTransform to a corner/edge anchor so it can never
+    /// leave the screen on any aspect ratio (offsets are in canvas units
+    /// measured from that anchor).</summary>
+    private static RectTransform AnchorTo(RectTransform rt, Vector2 anchor, Vector2 pos)
+    {
+        rt.anchorMin        = anchor;
+        rt.anchorMax        = anchor;
+        rt.pivot            = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos;
+        return rt;
     }
 
     private static void SetTransparent(Material mat)

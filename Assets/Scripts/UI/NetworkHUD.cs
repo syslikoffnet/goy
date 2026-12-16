@@ -4,6 +4,7 @@ using TMPro;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
+using BattlegroundX.Player;
 
 public class NetworkHUD : MonoBehaviour
 {

@@ -34,8 +34,6 @@ public class NetworkSafeZone : NetworkBehaviour
     [Header("Visual")]
     [SerializeField] private Transform visualRing;
 
-    public Vector3 ZoneCenter => zoneCenter;
-
     
     public NetworkVariable<float> CurrentRadius = new(180f,
         NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);

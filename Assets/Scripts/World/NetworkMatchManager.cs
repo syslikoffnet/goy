@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
+using BattlegroundX.Player;
 
 public enum MatchPhase { Lobby, Countdown, InProgress, Ended }
 

@@ -1,5 +1,6 @@
 using Unity.Netcode;
 using UnityEngine;
+using BattlegroundX.Player;
 
 [RequireComponent(typeof(CharacterController))]
 public class NetworkPlayerController : NetworkBehaviour
