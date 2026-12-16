@@ -876,6 +876,18 @@ public static class BattlegroundXSceneGenerator
 
         
         hudSO.FindProperty("minimapImage").objectReferenceValue = mmRawImage;
+
+        // Full-screen zone danger overlay (alpha driven by NetworkHUD.RefreshZone)
+        var zoneWarnGo = new GameObject("ZoneWarning", typeof(RectTransform), typeof(Image));
+        zoneWarnGo.transform.SetParent(canvasGo.transform, false);
+        var zwRT = zoneWarnGo.GetComponent<RectTransform>();
+        zwRT.anchorMin = Vector2.zero; zwRT.anchorMax = Vector2.one;
+        zwRT.offsetMin = Vector2.zero; zwRT.offsetMax = Vector2.zero;
+        var zwImg = zoneWarnGo.GetComponent<Image>();
+        zwImg.color = Color.clear;
+        zwImg.raycastTarget = false;
+        hudSO.FindProperty("zoneWarningImage").objectReferenceValue = zwImg;
+
         hudSO.ApplyModifiedPropertiesWithoutUndo();
 
         
@@ -980,17 +992,22 @@ public static class BattlegroundXSceneGenerator
         jkRT.sizeDelta = new Vector2(96, 96);
         joyKnob.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.55f);
 
-        var fireBtn   = CreateButton(canvasGo.transform, "FireButton",   "FIRE",   new Vector2( 790, -390), null);
-        fireBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(210, 210);
+        var fireBtn   = CreateButton(canvasGo.transform, "FireButton",   "FIRE",   new Vector2( 810, -370), null);
+        fireBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(200, 200);
         fireBtn.transform.Find("Label").GetComponent<TMP_Text>().fontSize = 32;
-        var jumpBtn   = CreateButton(canvasGo.transform, "JumpButton",   "JUMP",   new Vector2( 555, -430), null);
+        var aimBtn    = CreateButton(canvasGo.transform, "AimButton",    "AIM",    new Vector2( 630, -300), null);
+        aimBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(130, 130);
+        aimBtn.transform.Find("Label").GetComponent<TMP_Text>().fontSize = 24;
+        var jumpBtn   = CreateButton(canvasGo.transform, "JumpButton",   "JUMP",   new Vector2( 480, -430), null);
         jumpBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(150, 150);
         jumpBtn.transform.Find("Label").GetComponent<TMP_Text>().fontSize = 26;
-        var reloadBtn = CreateButton(canvasGo.transform, "ReloadButton", "RELOAD", new Vector2( 870, -160), null);
-        reloadBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(150, 90);
-        var crouchBtn = CreateButton(canvasGo.transform, "CrouchButton", "CROUCH", new Vector2( 690, -170), null);
-        crouchBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(150, 90);
-        var medkitBtn = CreateButton(canvasGo.transform, "MedkitButton", "MED",    new Vector2( 350, -460), null);
+        var reloadBtn = CreateButton(canvasGo.transform, "ReloadButton", "RELOAD", new Vector2( 875, -140), null);
+        reloadBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(140, 80);
+        var crouchBtn = CreateButton(canvasGo.transform, "CrouchButton", "CROUCH", new Vector2( 715, -140), null);
+        crouchBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(140, 80);
+        var swapBtn   = CreateButton(canvasGo.transform, "SwapButton",   "SWAP",   new Vector2( 555, -140), null);
+        swapBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(140, 80);
+        var medkitBtn = CreateButton(canvasGo.transform, "MedkitButton", "MED",    new Vector2( 330, -460), null);
         medkitBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(140, 90);
 
         var mim = touchLayerGo.AddComponent<MobileInputManager>();
@@ -999,15 +1016,39 @@ public static class BattlegroundXSceneGenerator
         mimSO.FindProperty("joystickKnob").objectReferenceValue = jkRT;
         mimSO.FindProperty("lookPadRect").objectReferenceValue  = tlRT;
         mimSO.FindProperty("fireButton").objectReferenceValue   = fireBtn;
+        mimSO.FindProperty("aimButton").objectReferenceValue    = aimBtn;
         mimSO.FindProperty("jumpButton").objectReferenceValue   = jumpBtn;
         mimSO.FindProperty("reloadButton").objectReferenceValue = reloadBtn;
         mimSO.FindProperty("crouchButton").objectReferenceValue = crouchBtn;
         mimSO.FindProperty("medkitButton").objectReferenceValue = medkitBtn;
+        mimSO.FindProperty("weaponNextButton").objectReferenceValue = swapBtn;
         mimSO.ApplyModifiedPropertiesWithoutUndo();
+
+        // AIM is hold-to-aim: press = look-down, release = back to hip fire.
+        var aimEt = aimBtn.gameObject.AddComponent<EventTrigger>();
+        var aimDown = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
+        aimDown.callback.AddListener(_ => mim.AimDown());
+        aimEt.triggers.Add(aimDown);
+        var aimUp = new EventTrigger.Entry { eventID = EventTriggerType.PointerUp };
+        aimUp.callback.AddListener(_ => mim.AimUp());
+        aimEt.triggers.Add(aimUp);
+
+        // Crosshair at screen center, under all panels.
+        var crossGo = new GameObject("Crosshair", typeof(RectTransform), typeof(TextMeshProUGUI));
+        crossGo.transform.SetParent(canvasGo.transform, false);
+        var crossRT = crossGo.GetComponent<RectTransform>();
+        crossRT.sizeDelta = new Vector2(64, 64);
+        var cross = crossGo.GetComponent<TextMeshProUGUI>();
+        cross.text = "+";
+        cross.fontSize = 30;
+        cross.alignment = TextAlignmentOptions.Center;
+        cross.color = new Color(1f, 1f, 1f, 0.85f);
+        cross.raycastTarget = false;
 
         // Touch layer sits at the very bottom of the canvas; everything
         // interactive stays above it. Connection panel remains topmost.
         touchLayerGo.transform.SetAsFirstSibling();
+        crossGo.transform.SetSiblingIndex(1);
         connPanel.SetAsLastSibling();
     }
 

@@ -172,8 +172,13 @@ public class NetworkHUD : MonoBehaviour
     {
         if (_zone == null || _localHealth == null) return;
         bool inside = _zone.IsInsideZone(_localHealth.transform.position);
-        if (zoneText         != null) zoneText.text           = inside ? "SAFE" : "DANGER — MOVE!";
-        if (zoneWarningImage != null) zoneWarningImage.color  = inside ? safeColor : dangerColor;
+        if (zoneText != null) zoneText.text = inside ? "SAFE" : "DANGER — MOVE!";
+        if (zoneWarningImage != null)
+        {
+            // Full-screen overlay: invisible when safe, subtle red flash outside.
+            Color c = inside ? safeColor : dangerColor;
+            zoneWarningImage.color = new Color(c.r, c.g, c.b, inside ? 0f : 0.25f);
+        }
     }
 
     

@@ -1,4 +1,4 @@
-﻿using Unity.Netcode;
+using Unity.Netcode;
 using UnityEngine;
 
 [RequireComponent(typeof(CharacterController))]
@@ -110,7 +110,9 @@ public class NetworkPlayerController : NetworkBehaviour
     {
         Vector2 input = GetMoveInput();
 
-        bool sprinting = Input.GetKey(KeyCode.LeftShift) && !_isCrouching && input.sqrMagnitude > 0.1f;
+        // Full joystick deflection = sprint on touch devices (stays zero on desktop).
+        bool sprinting = (Input.GetKey(KeyCode.LeftShift) || _mobileMove.magnitude >= 0.92f)
+                         && !_isCrouching && input.sqrMagnitude > 0.1f;
         bool running   = input.sqrMagnitude > 0.1f && !sprinting;
 
         float speed = _isCrouching ? crouchSpeed :
@@ -180,7 +182,10 @@ public class NetworkPlayerController : NetworkBehaviour
     
     private void HandleAim()
     {
+#if !UNITY_ANDROID || UNITY_EDITOR
         _isAiming = Input.GetMouseButton(1);
+#endif
+        // On Android aim state is driven by MobileAimStart/MobileAimEnd.
     }
 
     

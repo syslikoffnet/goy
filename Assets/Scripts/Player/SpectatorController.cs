@@ -1,4 +1,4 @@
-﻿using Unity.Netcode;
+using Unity.Netcode;
 using UnityEngine;
 
 public class SpectatorController : NetworkBehaviour
@@ -56,8 +56,12 @@ public class SpectatorController : NetworkBehaviour
     private void HandleFreeCam()
     {
         
+#if UNITY_ANDROID && !UNITY_EDITOR
+        _yaw += 18f * Time.deltaTime;   // slow auto-orbit — no mouse look on touch devices
+#else
         _yaw   += Input.GetAxis("Mouse X") * mouseSens;
         _pitch -= Input.GetAxis("Mouse Y") * mouseSens;
+#endif
         _pitch  = Mathf.Clamp(_pitch, -80f, 80f);
         _specCam.transform.rotation = Quaternion.Euler(_pitch, _yaw, 0f);
 

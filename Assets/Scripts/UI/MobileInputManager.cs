@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
@@ -150,6 +150,9 @@ public class MobileInputManager : MonoBehaviour,
     }
 
     
+    public void AimDown() => _player?.MobileAimStart();
+    public void AimUp()   => _player?.MobileAimEnd();
+
     private void OnFirePressed()   => _player?.FireMobile();
     private void OnReloadPressed() => _player?.GetComponent<NetworkWeapon>()?.TryReload();
     private void OnJumpPressed()   => _player?.MobileJump();
