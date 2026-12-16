@@ -1100,6 +1100,11 @@ public static class BattlegroundXSceneGenerator
     
     private static void SetupLighting()
     {
+        // The default scene camera renders a frozen, uncontrollable view —
+        // only the player's own camera (and the spectate camera) may render.
+        var mainCam = Camera.main;
+        if (mainCam != null) Object.DestroyImmediate(mainCam.gameObject);
+
         var sun = Object.FindObjectOfType<Light>();
         if (sun != null)
         {
@@ -1128,25 +1133,38 @@ public static class BattlegroundXSceneGenerator
         go.name = "NetworkPlayer";
         SetTexture(go, "Fabric", new Color(0.3f, 0.55f, 0.9f), 2f, 2f);
 
-        // Simple humanoid silhouette: head + vest (own colliders act as
-        // hitboxes for other players' raycasts).
-        int playerLayer = LayerMask.NameToLayer("Player") >= 0 ? LayerMask.NameToLayer("Player") : 0;
-        var head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        head.name = "Head";
-        head.transform.SetParent(go.transform, false);
-        head.transform.localPosition = new Vector3(0, 2.05f, 0);
-        head.transform.localScale    = Vector3.one * 0.55f;
-        SetColor(head, new Color(0.95f, 0.76f, 0.62f));
-        head.layer = playerLayer;
-        Object.DestroyImmediate(head.GetComponent<SphereCollider>());  // never self-collide
-        var vest = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        vest.name = "Vest";
-        vest.transform.SetParent(go.transform, false);
-        vest.transform.localPosition = new Vector3(0, 1.2f, 0f);
-        vest.transform.localScale    = new Vector3(0.78f, 0.75f, 0.55f);
-        SetTexture(vest, "Fabric", new Color(0.16f, 0.17f, 0.2f), 1f, 1f);
-        vest.layer = playerLayer;
-        Object.DestroyImmediate(vest.GetComponent<BoxCollider>());
+        // ── Soldier model (visual parts, no colliders — CC is the hitbox) ──
+        var skinMat   = BuildMaterial("", new Color(0.95f, 0.76f, 0.62f));
+        var vestMat   = BuildMaterial("Fabric", new Color(0.15f, 0.16f, 0.19f), 1f, 1f);
+        var helmetMat = BuildMaterial("Metal", new Color(0.24f, 0.28f, 0.22f), 1f, 1f);
+        var gunMat    = BuildMaterial("Metal", new Color(0.15f, 0.15f, 0.17f), 1f, 1f);
+        var bootMat   = BuildMaterial("Fabric", new Color(0.12f, 0.11f, 0.10f), 1f, 1f);
+        var bodyMat   = BuildMaterial("Fabric", new Color(0.30f, 0.55f, 0.90f), 2f, 2f);
+
+        AddPart(go.transform, PrimitiveType.Sphere, "Head",
+            new Vector3(0, 2.10f, 0), Vector3.one * 0.46f, Vector3.zero, skinMat);
+        AddPart(go.transform, PrimitiveType.Sphere, "Helmet",
+            new Vector3(0, 2.20f, 0), new Vector3(0.58f, 0.44f, 0.58f), Vector3.zero, helmetMat);
+        AddPart(go.transform, PrimitiveType.Cube, "Vest",
+            new Vector3(0, 1.28f, 0), new Vector3(0.78f, 0.72f, 0.55f), Vector3.zero, vestMat);
+        AddPart(go.transform, PrimitiveType.Cube, "Arm_L",
+            new Vector3(-0.48f, 1.40f, 0.04f), new Vector3(0.17f, 0.56f, 0.17f), Vector3.zero, bodyMat);
+        AddPart(go.transform, PrimitiveType.Cube, "Arm_R",
+            new Vector3(0.48f, 1.40f, 0.04f), new Vector3(0.17f, 0.56f, 0.17f), Vector3.zero, bodyMat);
+        AddPart(go.transform, PrimitiveType.Cube, "Boot_L",
+            new Vector3(-0.17f, 0.09f, 0.06f), new Vector3(0.21f, 0.18f, 0.32f), Vector3.zero, bootMat);
+        AddPart(go.transform, PrimitiveType.Cube, "Boot_R",
+            new Vector3(0.17f, 0.09f, 0.06f), new Vector3(0.21f, 0.18f, 0.32f), Vector3.zero, bootMat);
+        // Rifle held across the chest
+        AddPart(go.transform, PrimitiveType.Cube, "Gun_Body",
+            new Vector3(0.30f, 1.24f, 0.34f), new Vector3(0.08f, 0.16f, 0.90f),
+            new Vector3(0f, -18f, 0f), gunMat);
+        AddPart(go.transform, PrimitiveType.Cylinder, "Gun_Barrel",
+            new Vector3(0.42f, 1.28f, 0.86f), new Vector3(0.05f, 0.22f, 0.05f),
+            new Vector3(90f, -18f, 0f), gunMat);
+        AddPart(go.transform, PrimitiveType.Cube, "Gun_Mag",
+            new Vector3(0.27f, 1.08f, 0.28f), new Vector3(0.07f, 0.24f, 0.13f),
+            new Vector3(0f, -18f, 0f), gunMat);
 
         Object.DestroyImmediate(go.GetComponent<CapsuleCollider>());
         var cc = go.AddComponent<CharacterController>();
@@ -1186,6 +1204,8 @@ public static class BattlegroundXSceneGenerator
         var ctrlSO = new SerializedObject(ctrl);
         ctrlSO.FindProperty("cameraPivot").objectReferenceValue = pivot;
         ctrlSO.FindProperty("playerCamera").objectReferenceValue = cam;
+        // Unwired LayerMask = 0 → ground check never passed → jump dead.
+        ctrlSO.FindProperty("groundMask").intValue = -1;   // Everything
         ctrlSO.ApplyModifiedPropertiesWithoutUndo();
 
         go.AddComponent<NetworkHealth>();
@@ -1368,23 +1388,52 @@ public static class BattlegroundXSceneGenerator
         rend.sharedMaterial = mat;
     }
 
+    /// <summary>Material with an optional generated texture (tint multiplies it).</summary>
+    private static Material BuildMaterial(string file, Color tint,
+        float tileX = 1f, float tileY = 1f)
+    {
+        var mat = new Material(Shader.Find("Standard") ?? Shader.Find("Diffuse"));
+        if (!string.IsNullOrEmpty(file))
+        {
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(
+                $"{BattlegroundX.EditorTools.TextureGenerator.Dir}/{file}.png");
+            if (tex != null)
+            {
+                mat.mainTexture      = tex;
+                mat.mainTextureScale = new Vector2(tileX, tileY);
+            }
+        }
+        mat.color = tint;
+        return mat;
+    }
+
     /// <summary>Apply a generated texture with a tint (color multiplies the texture).</summary>
     private static void SetTexture(GameObject go, string file, Color tint,
         float tileX = 1f, float tileY = 1f)
     {
         var rend = go.GetComponent<Renderer>();
         if (rend == null) return;
-        var mat  = new Material(Shader.Find("Standard") ?? Shader.Find("Diffuse"));
-        var tex  = AssetDatabase.LoadAssetAtPath<Texture2D>(
-            $"{BattlegroundX.EditorTools.TextureGenerator.Dir}/{file}.png");
-        if (tex != null)
-        {
-            mat.mainTexture      = tex;
-            mat.mainTextureScale = new Vector2(tileX, tileY);
-        }
-        mat.color = tint;
+        var mat = BuildMaterial(file, tint, tileX, tileY);
         if (tint.a < 1f) SetTransparent(mat);
         rend.sharedMaterial = mat;
+    }
+
+    /// <summary>Visual-only primitive child (no collider) for character models.</summary>
+    private static GameObject AddPart(Transform parent, PrimitiveType type, string name,
+        Vector3 localPos, Vector3 localScale, Vector3 localEuler, Material mat)
+    {
+        var p = GameObject.CreatePrimitive(type);
+        p.name = name;
+        p.transform.SetParent(parent, false);
+        p.transform.localPosition  = localPos;
+        p.transform.localScale     = localScale;
+        p.transform.localEulerAngles = localEuler;
+        var r = p.GetComponent<Renderer>();
+        if (r != null && mat != null) r.sharedMaterial = mat;
+        var col = p.GetComponent<Collider>();
+        if (col != null) Object.DestroyImmediate(col);   // CharacterController is the hitbox
+        p.layer = LayerMask.NameToLayer("Player") >= 0 ? LayerMask.NameToLayer("Player") : 0;
+        return p;
     }
 
     /// <summary>Pin a RectTransform to a corner/edge anchor so it can never

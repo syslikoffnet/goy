@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
 
 public class MinimapController : MonoBehaviour
@@ -109,14 +109,9 @@ public class MinimapController : MonoBehaviour
 
     private void FindLocalPlayer()
     {
-        foreach (var ctrl in FindObjectsOfType<NetworkPlayerController>())
-        {
-            if (ctrl.IsOwner)
-            {
-                _localPlayerTransform = ctrl.transform;
-                break;
-            }
-        }
+        if (_localPlayerTransform != null) return;
+        var local = NetworkPlayerController.Local;   // human, never a bot
+        if (local != null) _localPlayerTransform = local.transform;
     }
 
     

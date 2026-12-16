@@ -101,15 +101,14 @@ public class NetworkHUD : MonoBehaviour
     private void FindLocalRefs()
     {
         if (_localHealth != null) return;
-        foreach (var hp in FindObjectsOfType<NetworkHealth>())
-        {
-            if (!hp.IsOwner) continue;
-            _localHealth    = hp;
-            _localWeapon    = hp.GetComponent<NetworkWeapon>();
-            _localInventory = hp.GetComponent<PlayerInventory>();
-            _zone           = FindObjectOfType<NetworkSafeZone>();
-            break;
-        }
+        // IsOwner also matches server-owned bots — resolve the human player.
+        var local = NetworkPlayerController.Local;
+        var hp = local != null ? local.GetComponent<NetworkHealth>() : null;
+        if (hp == null) return;
+        _localHealth    = hp;
+        _localWeapon    = hp.GetComponent<NetworkWeapon>();
+        _localInventory = hp.GetComponent<PlayerInventory>();
+        _zone           = FindObjectOfType<NetworkSafeZone>();
     }
 
     

@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.EventSystems;
 
 public class FireButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
@@ -26,7 +26,7 @@ public class FireButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
     private void Find()
     {
         if (_player != null) return;
-        foreach (var p in FindObjectsOfType<NetworkPlayerController>())
-            if (p.IsOwner) { _player = p; _weapon = p.GetComponent<NetworkWeapon>(); break; }
+        _player = NetworkPlayerController.Local;   // never a bot (host owns those too)
+        if (_player != null) _weapon = _player.GetComponent<NetworkWeapon>();
     }
 }

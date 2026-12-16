@@ -151,6 +151,15 @@ public class NetworkMatchManager : NetworkBehaviour
 
             go.AddComponent<BotController>();
 
+            // Red team uniform: recolour body + arms (instance materials),
+            // keep vest/helmet/gun/boots dark.
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                string n = r.gameObject.name;
+                if (n == "NetworkPlayer" || n == "Arm_L" || n == "Arm_R")
+                    r.material.color = new Color(0.85f, 0.24f, 0.18f);
+            }
+
             var no = go.GetComponent<NetworkObject>();
             if (no == null) { Destroy(go); continue; }
             no.SpawnWithOwnership(NetworkManager.ServerClientId);

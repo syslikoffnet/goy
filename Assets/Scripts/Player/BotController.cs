@@ -54,6 +54,15 @@ namespace BattlegroundX.Player
         {
             if (!IsServer || !IsOwner) return;
 
+            // Safety net: only genuine bot instances (named "Bot_*" before
+            // spawn) may run the brain — a human player must never be
+            // hijacked even if this component ends up on the wrong object.
+            if (!name.StartsWith("Bot"))
+            {
+                Destroy(this);
+                return;
+            }
+
             _pc        = GetComponent<NetworkPlayerController>();
             _health    = GetComponent<NetworkHealth>();
             _inventory = GetComponent<PlayerInventory>();

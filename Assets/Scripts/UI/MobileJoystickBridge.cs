@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 public class MobileJoystickBridge : MonoBehaviour
 {
@@ -23,7 +23,6 @@ public class MobileJoystickBridge : MonoBehaviour
     private void Resolve()
     {
         if (player != null) return;
-        foreach (var p in FindObjectsOfType<NetworkPlayerController>())
-            if (p.IsOwner) { player = p; break; }
+        player = NetworkPlayerController.Local;   // human only, never a bot
     }
 }

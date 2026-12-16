@@ -183,16 +183,13 @@ public class SettingsMenu : MonoBehaviour
 
     private static void ApplySensitivityToPlayers(float mouseSens, float mobileSens)
     {
-        foreach (var ctrl in FindObjectsOfType<NetworkPlayerController>())
-        {
-            if (!ctrl.IsOwner) continue;
-            
-            
-            var field = typeof(NetworkPlayerController)
-                .GetField("mouseSensitivity",
-                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            field?.SetValue(ctrl, mouseSens);
-        }
+        // Only the human local player — IsOwner also matches server bots.
+        var ctrl = NetworkPlayerController.Local;
+        if (ctrl == null) return;
+        var field = typeof(NetworkPlayerController)
+            .GetField("mouseSensitivity",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        field?.SetValue(ctrl, mouseSens);
     }
 
     

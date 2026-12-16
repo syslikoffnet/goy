@@ -51,11 +51,9 @@ public class MobileInputManager : MonoBehaviour,
     private void Update()
     {
         
-        if (_player == null)
-        {
-            foreach (var p in FindObjectsOfType<NetworkPlayerController>())
-                if (p.IsOwner) { _player = p; break; }
-        }
+        // IsOwner matches bots too on the host (server id 0) — use the
+        // canonical human-local reference instead.
+        if (_player == null) _player = NetworkPlayerController.Local;
 
         HandleTouchLook();
     }

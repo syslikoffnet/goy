@@ -68,23 +68,38 @@ public class NetworkPlayerController : NetworkBehaviour
         _cc = GetComponent<CharacterController>();
     }
 
+    /// <summary>
+    /// The human local player. On the host every bot is ALSO owned by client
+    /// id 0, so `IsOwner` alone matches6 controllers — UI must never pick by
+    /// IsOwner; always use this (owner WITHOUT a BotController brain).
+    /// </summary>
+    public static NetworkPlayerController Local { get; private set; }
+
     public override void OnNetworkSpawn()
     {
         bool owner = IsOwner;
+        bool isBot = GetComponent<BotController>() != null;
+        if (owner && !isBot) Local = this;
+
         if (playerCamera != null)
         {
             // Bots keep their camera inactive so it never stacks with the
             // real player camera on the host — TryFire still finds it via
             // GetComponentInChildren(true) for aim direction.
-            playerCamera.gameObject.SetActive(owner && GetComponent<BotController>() == null);
+            playerCamera.gameObject.SetActive(owner && !isBot);
             _cameraTransform = playerCamera.transform;
         }
-        if (cameraPivot != null) cameraPivot.gameObject.SetActive(owner);
-        if (owner)
+        if (cameraPivot != null) cameraPivot.gameObject.SetActive(owner && !isBot);
+        if (owner && !isBot)
         {
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible   = false;
         }
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        if (Local == this) Local = null;
     }
 
     private void Update()
