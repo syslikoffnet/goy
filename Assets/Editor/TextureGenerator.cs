@@ -93,26 +93,32 @@ namespace BattlegroundX.EditorTools
             return Mathf.Lerp(Mathf.Lerp(a, b, tx), Mathf.Lerp(c, d, tx), ty);
         }
 
+        /// <summary>One noise layer (wrapper avoids jagged/multidim rank pitfalls).</summary>
+        private sealed class Octave
+        {
+            public float[,] G;
+        }
+
         /// <summary>Fractal tileable noise in [0,1].</summary>
-        private static float Fbm(float u, float v, float[,][] octaves)
+        private static float Fbm(float u, float v, Octave[] octaves)
         {
             float sum = 0f, amp = 1f, norm = 0f;
             for (int i = 0; i < octaves.Length; i++)
             {
-                sum += SampleGrid(octaves[i], u, v) * amp;
+                sum += SampleGrid(octaves[i].G, u, v) * amp;
                 norm += amp;
                 amp *= 0.5f;
             }
             return sum / norm;
         }
 
-        private static float[,][] MakeOctaves(int baseCells, int count, System.Random rng)
+        private static Octave[] MakeOctaves(int baseCells, int count, System.Random rng)
         {
-            var arr = new float[,][count];
+            var arr = new Octave[count];
             int cells = baseCells;
             for (int i = 0; i < count; i++)
             {
-                arr[i] = NoiseGrid(cells, rng);
+                arr[i] = new Octave { G = NoiseGrid(cells, rng) };
                 cells *= 2;
             }
             return arr;
